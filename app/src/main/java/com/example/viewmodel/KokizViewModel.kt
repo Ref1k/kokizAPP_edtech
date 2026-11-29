@@ -174,7 +174,7 @@ data class KokizUiState(
     val statusBanner: String? = null,
 
     // Theme, Launch Welcome, Profile, Program & Notifications state
-    val themeMode: KokizThemeMode = KokizThemeMode.WARM_LINEN,
+    val themeMode: KokizThemeMode = KokizThemeMode.PURE_BLACK,
     val hasPassedLaunchWelcome: Boolean = false,
     val notificationsEnabled: Boolean = false,
     val reminderTime: String = "20:00",

@@ -98,8 +98,8 @@ class MainActivity : ComponentActivity() {
         // STEP 2: Ensure notification channel exists for Android 8+
         KokizNotificationHelper.ensureChannel(this)
 
-        // STEP 3: Default Warm Linen light edge-to-edge system bar styling (updated dynamically on theme switch)
-        applyEdgeToEdgeTheme(isDark = KokizThemeMode.WARM_LINEN.isDark)
+        // STEP 3: Default Pure Black dark edge-to-edge system bar styling (updated dynamically on theme switch)
+        applyEdgeToEdgeTheme(isDark = KokizThemeMode.PURE_BLACK.isDark)
 
         setContent {
             KokizAppRoot(

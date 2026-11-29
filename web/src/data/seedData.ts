@@ -395,5 +395,5 @@ export function universityAreasFor(department: string, subjects: UserSubject[]):
 
 export function buildYouTubeSearchUrl(query: string): string {
   const cleaned = query.trim().replace(/\s+/g, ' ');
-  return `https://www.youtube.com/results?search_query=${encodeURIComponent(cleaned)}`;
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(cleaned)}&sp=CAM%253D`;
 }

@@ -1,27 +1,25 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
+  Activity,
+  ArrowRight,
   CheckCircle2,
   ExternalLink,
+  Flag,
   FlaskConical,
-  Layers,
+  Info,
+  Lightbulb,
   Play,
   RotateCcw,
   Sparkles,
-  Volume2,
-  XCircle
+  Youtube
 } from 'lucide-react';
 import { useKokiz } from '../context/KokizContext';
-import { AiDisclaimerStrip } from '../components/KokizChrome';
-import { buildYouTubeSearchUrl } from '../data/seedData';
-import { kokizAudio } from '../services/audio';
+import { AccentTag, AiDisclaimerStrip } from '../components/KokizChrome';
+import { GuestTrialInlineBanner } from '../components/LegalSecurity';
+import { buildYouTubeSearchUrl, TOPIC_NEWTON, TOPIC_TUREV } from '../data/seedData';
+import { AkisSubMode } from '../types/kokiz';
 
-const SUGGESTED_TOPICS = [
-  'Türev ve Mutlak Maksimum/Minimum',
-  "Newton'un Hareket Yasaları",
-  'İntegral Alan Hesabı',
-  'Elektrik Alan ve Potansiyel',
-  'Kimyasal Denge (Le Chatelier)'
-];
+const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
 
 export const AkisPage: React.FC = () => {
   const {
@@ -43,506 +41,940 @@ export const AkisPage: React.FC = () => {
     selectQuickScanOption,
     nextQuickScanOrFinish,
     resetQuickScan,
+    openQuestionInLab,
+    subjects,
     hasUsedGuestTrial,
-    isSignedIn,
-    prefs,
-    navigate
+    openAuthSheet,
+    navigate,
+    showBanner
   } = useKokiz();
 
-  const currentQ = continuousAkis.questions[continuousAkis.currentIndex];
-  const akisTrialUsed = hasUsedGuestTrial('akis');
-  const quickScanTrialUsed = hasUsedGuestTrial('hizli_tarama');
+  const suggestedTopics = useMemo(() => {
+    const fromSubjects = subjects.map((s) => s.name);
+    const merged = [
+      ...fromSubjects,
+      TOPIC_TUREV,
+      TOPIC_NEWTON,
+      'Kimyasal Denge',
+      'Elektrik Akımı',
+      'Paragrafta Anlam'
+    ];
+    const seen = new Set<string>();
+    return merged
+      .filter((t) => {
+        const k = t.toLowerCase();
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .slice(0, 8);
+  }, [subjects]);
+
+  const quickScopeChips = useMemo(() => {
+    const fromSubjects = subjects.map((s) => s.name);
+    const merged = [
+      ...fromSubjects,
+      'TYT Matematik',
+      'AYT Fizik',
+      'Kimyasal Denge',
+      'İngilizce Dil Bilgisi'
+    ];
+    const seen = new Set<string>();
+    return merged
+      .filter((t) => {
+        const k = t.toLowerCase();
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .slice(0, 7);
+  }, [subjects]);
+
+  const subModes: { key: AkisSubMode; label: string; icon: React.ReactNode }[] = [
+    { key: 'continuous', label: 'Sürekli Akış', icon: <Activity size={17} /> },
+    { key: 'quick_scan', label: 'Hızlı Tarama Denemesi', icon: <CheckCircle2 size={17} /> }
+  ];
+
+  const currentQuestion = continuousAkis.questions[continuousAkis.currentIndex] ?? null;
+  const quickCurrent = quickScan.questions[quickScan.currentIndex] ?? null;
+  const continuousAccuracy =
+    continuousAkis.solvedCount > 0
+      ? Math.round((continuousAkis.correctCount * 100) / continuousAkis.solvedCount)
+      : 0;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div className="kokiz-card" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <div>
-          <h1 className="font-display" style={{ fontSize: 24 }}>
-            Akış & Hızlı Tarama
-          </h1>
-          <p style={{ margin: '4px 0 0', fontSize: 14, color: 'var(--ink-secondary)' }}>
-            Sürekli Akış ile her yanlışın arkasındaki kavram yanılgısını teşhis et veya 10 soruluk Hızlı Tarama Denemesi çöz.
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button
-            type="button"
-            className={`kokiz-chip ${akisSubMode === 'continuous' ? 'selected' : ''}`}
-            onClick={() => setAkisSubMode('continuous')}
-          >
-            <Layers size={15} />
-            Sürekli Akış
-          </button>
-          <button
-            type="button"
-            className={`kokiz-chip ${akisSubMode === 'quick_scan' ? 'selected' : ''}`}
-            onClick={() => setAkisSubMode('quick_scan')}
-          >
-            <Sparkles size={15} />
-            Hızlı Tarama Denemesi (10 Soru)
-          </button>
-        </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div>
+        <AccentTag
+          text="DOĞRUDAN AKIŞ • KAVRAMSAL ÇÖZÜM"
+          accentColor="var(--cyan-bright)"
+          containerColor="var(--cyan-container)"
+        />
+        <h1
+          className="font-headline"
+          style={{ fontSize: 24, lineHeight: '32px', fontWeight: 700, marginTop: 8, color: 'var(--ink-primary)' }}
+        >
+          Akış
+        </h1>
+        <p style={{ fontSize: 14, lineHeight: '21px', color: 'var(--ink-secondary)', marginTop: 4 }}>
+          İster Bitir diyene kadar kesintisiz soru çöz, ister 10 soruluk Hızlı Tarama Denemesiyle zayıf noktalarını çıkar.
+        </p>
       </div>
 
-      {akisSubMode === 'continuous' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {!isSignedIn && (
-            <div
-              className="kokiz-card-muted"
-              style={{
-                borderColor: akisTrialUsed ? 'var(--amber)' : 'var(--cyan)',
-                fontSize: 13,
-                color: 'var(--ink-secondary)'
-              }}
+      {/* Mode Switcher */}
+      <div className="kokiz-segmented">
+        {subModes.map((m) => {
+          const active = akisSubMode === m.key;
+          return (
+            <button
+              key={m.key}
+              type="button"
+              onClick={() => setAkisSubMode(m.key)}
+              className={`kokiz-segmented-btn ${active ? 'active' : ''}`}
+              data-testid={`akis_mode_${m.key}`}
             >
-              {akisTrialUsed
-                ? 'Sürekli Akış misafir deneme hakkın tamamlandı. Hızlı Tarama Denemesi ayrı misafir hakkıyla denenebilir veya Google ile giriş yaparak sınırsız çözebilirsin.'
-                : 'Misafir Modu: Sürekli Akış turunda 1 ücretsiz soru çözüm ve kök teşhis hakkın bulunur (Hızlı Tarama kotasından ayrıdır).'}
-            </div>
-          )}
+              <span style={{ color: active ? 'var(--violet-bright)' : 'var(--ink-tertiary)', display: 'flex' }}>
+                {m.icon}
+              </span>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.label}</span>
+            </button>
+          );
+        })}
+      </div>
 
+      {/* CONTINUOUS AKIS MODE */}
+      {akisSubMode === 'continuous' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {!continuousAkis.sessionActive && !continuousAkis.sessionFinished && (
-            <section className="kokiz-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div>
-                <h2 className="font-display" style={{ fontSize: 19 }}>
-                  Konu veya Kazanım Belirle
-                </h2>
-                <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--ink-tertiary)' }}>
-                  Yazdığın konuya özel çeldirici-yanılgı eşleşmeli sorular üretilir. KVKK gereği ad ve soyad gönderilmez.
-                </p>
+            <section className="kokiz-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--violet-bright)' }}>
+                NEREDEN SORU ÇÖZMEK İSTERSİN?
               </div>
-
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {SUGGESTED_TOPICS.map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    className={`kokiz-chip ${continuousAkis.topicPrompt === t ? 'selected' : ''}`}
-                    onClick={() => setContinuousTopicPrompt(t)}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
-
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                <input
-                  type="text"
-                  className="kokiz-input"
-                  style={{ flex: 1, minWidth: 240 }}
-                  value={continuousAkis.topicPrompt}
-                  onChange={(e) => setContinuousTopicPrompt(e.target.value)}
-                  placeholder="Örn: Türev ekstremum noktaları, Newton eylemsizlik..."
-                />
-                <button
-                  type="button"
-                  className="kokiz-btn kokiz-btn-primary"
-                  onClick={() => void startContinuousAkis(continuousAkis.topicPrompt)}
-                >
-                  <Play size={16} />
-                  Akışı Başlat
-                </button>
-              </div>
-              <AiDisclaimerStrip />
-            </section>
-          )}
-
-          {continuousAkis.sessionActive && continuousAkis.loadingInitial && (
-            <div className="kokiz-card" style={{ textAlign: 'center', padding: 32 }}>
-              <div className="font-display" style={{ fontSize: 18 }}>
-                Teşhis soruları hazırlanıyor...
-              </div>
-              <p style={{ color: 'var(--ink-tertiary)', fontSize: 13 }}>
-                Seçilen konudaki tipik kavram yanılgıları çeldiricilere işleniyor.
+              <p style={{ fontSize: 14, lineHeight: '21px', color: 'var(--ink-secondary)' }}>
+                Çalışmak istediğin konuyu veya dersi seç ya da aşağıya yaz. Bitir diyene kadar art arda yeni sorular gelir.
               </p>
-            </div>
-          )}
 
-          {continuousAkis.sessionActive && !continuousAkis.loadingInitial && currentQ && (
-            <section className="kokiz-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  <span className="kokiz-tag" style={{ background: 'var(--violet-container)', color: 'var(--violet-bright)' }}>
-                    {currentQ.subject} • {currentQ.topic}
-                  </span>
-                  <span className="kokiz-tag" style={{ background: 'var(--bg-secondary)', color: 'var(--ink-secondary)' }}>
-                    Soru #{continuousAkis.currentIndex + 1} • {currentQ.difficulty}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button
-                    type="button"
-                    className="kokiz-btn kokiz-btn-outline"
-                    onClick={() => kokizAudio.speakTurkish(currentQ.question, prefs.ttsEnabled)}
-                  >
-                    <Volume2 size={16} />
-                    Soruyu Dinle
-                  </button>
-                  <button type="button" className="kokiz-btn kokiz-btn-outline" onClick={finishContinuousAkis}>
-                    Turu Bitir
-                  </button>
-                </div>
-              </div>
-
-              <h2 className="font-display" style={{ fontSize: 20, lineHeight: 1.45 }}>
-                {currentQ.question}
-              </h2>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {currentQ.options.map((opt, idx) => {
-                  const isSelected = continuousAkis.selectedOptionIndex === idx;
-                  const isCorrectOpt = currentQ.answer === idx;
-                  let borderColor = isSelected ? 'var(--violet)' : 'var(--surface-outline-subtle)';
-                  let bgColor = isSelected ? 'var(--violet-container)' : 'var(--bg-base)';
-
-                  if (continuousAkis.answerSubmitted) {
-                    if (isCorrectOpt) {
-                      borderColor = 'var(--success)';
-                      bgColor = 'var(--success-container)';
-                    } else if (isSelected) {
-                      borderColor = 'var(--danger)';
-                      bgColor = 'var(--danger-container)';
-                    }
-                  }
-
+              <div className="kokiz-chip-scroll">
+                {suggestedTopics.map((topic) => {
+                  const selected = continuousAkis.topicPrompt.toLowerCase() === topic.toLowerCase();
                   return (
                     <button
-                      key={`${currentQ.id}_opt_${idx}`}
+                      key={topic}
                       type="button"
-                      disabled={continuousAkis.answerSubmitted}
-                      onClick={() => selectContinuousOption(idx)}
-                      style={{
-                        textAlign: 'left',
-                        padding: '14px 16px',
-                        borderRadius: 14,
-                        border: `1.5px solid ${borderColor}`,
-                        background: bgColor,
-                        color: 'var(--ink-primary)',
-                        cursor: continuousAkis.answerSubmitted ? 'default' : 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 12,
-                        fontSize: 14,
-                        lineHeight: 1.45
-                      }}
+                      className={`kokiz-chip ${selected ? 'selected' : ''}`}
+                      onClick={() => setContinuousTopicPrompt(topic)}
                     >
-                      <span>
-                        <strong className="font-mono" style={{ marginRight: 10 }}>
-                          {String.fromCharCode(65 + idx)})
-                        </strong>
-                        {opt}
-                      </span>
-                      {continuousAkis.answerSubmitted && isCorrectOpt && (
-                        <CheckCircle2 size={18} color="var(--success)" />
-                      )}
-                      {continuousAkis.answerSubmitted && isSelected && !isCorrectOpt && (
-                        <XCircle size={18} color="var(--danger)" />
-                      )}
+                      {topic}
                     </button>
                   );
                 })}
               </div>
 
-              {!continuousAkis.answerSubmitted ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  <textarea
-                    rows={2}
-                    className="kokiz-textarea"
-                    value={continuousAkis.studentReasoning}
-                    onChange={(e) => setContinuousReasoning(e.target.value)}
-                    placeholder="İsteğe bağlı: Bu şıkkı neden düşündüğünü kısaca yaz (kökiz analiz eder)..."
-                  />
-                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                    <button
-                      type="button"
-                      className="kokiz-btn kokiz-btn-primary"
-                      disabled={continuousAkis.selectedOptionIndex === null}
-                      onClick={submitContinuousAnswer}
-                    >
-                      Cevabı Kontrol Et
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="kokiz-card-muted" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                  {continuousAkis.selectedOptionIndex !== null &&
-                    continuousAkis.selectedOptionIndex !== currentQ.answer && (
-                      <div style={{ padding: 12, borderRadius: 12, background: 'var(--danger-container)' }}>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--danger)' }}>
-                          TEŞHİS EDİLEN KAVRAM YANILGISI
-                        </div>
-                        <div className="font-display" style={{ fontSize: 17, marginTop: 4 }}>
-                          {currentQ.optionDiagnostics[continuousAkis.selectedOptionIndex]?.misconceptionName ||
-                            `${currentQ.topic} Kavram Yanılgısı`}
-                        </div>
-                        <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--ink-secondary)' }}>
-                          {currentQ.optionDiagnostics[continuousAkis.selectedOptionIndex]?.briefExplanation ||
-                            currentQ.rootHint}
-                        </p>
-                      </div>
-                    )}
+              <div>
+                <label
+                  htmlFor="akis_continuous_topic_input"
+                  style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink-tertiary)', marginBottom: 6 }}
+                >
+                  Konu veya Ders Adı
+                </label>
+                <input
+                  id="akis_continuous_topic_input"
+                  className="kokiz-input"
+                  value={continuousAkis.topicPrompt}
+                  onChange={(e) => setContinuousTopicPrompt(e.target.value)}
+                  placeholder="Örn: Türev ekstremum, Newton yasaları, Olasılık, Optikler..."
+                  data-testid="akis_continuous_topic_input"
+                />
+              </div>
 
-                  <div>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--cyan-bright)' }}>KÖK İPUCU & ÇÖZÜM</div>
-                    <p style={{ margin: '4px 0 8px', fontSize: 14, color: 'var(--ink-primary)' }}>{currentQ.rootHint}</p>
-                    {currentQ.solutionSteps.length > 0 && (
-                      <ol style={{ margin: 0, paddingLeft: 20, fontSize: 13, color: 'var(--ink-secondary)', lineHeight: 1.55 }}>
-                        {currentQ.solutionSteps.map((step, i) => (
-                          <li key={i}>{step}</li>
-                        ))}
-                      </ol>
-                    )}
-                  </div>
+              <button
+                type="button"
+                className="kokiz-btn kokiz-btn-primary kokiz-btn-lg"
+                style={{ width: '100%', marginTop: 4 }}
+                onClick={() => void startContinuousAkis(continuousAkis.topicPrompt)}
+                data-testid="akis_continuous_start_button"
+              >
+                <Play size={19} />
+                <span>Sürekli Çözüme Başla</span>
+              </button>
 
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                    <button
-                      type="button"
-                      className="kokiz-btn kokiz-btn-cyan"
-                      disabled={continuousAkis.aiLoading}
-                      onClick={() => void requestContinuousDiagnosis()}
-                    >
-                      <FlaskConical size={16} />
-                      {continuousAkis.aiLoading ? 'Derin Teşhis Çalışıyor...' : 'Yapay Zekâ Kök Teşhisi Al'}
-                    </button>
-                    <a
-                      href={buildYouTubeSearchUrl(`${currentQ.topic} konu anlatımı`)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="kokiz-btn kokiz-btn-outline"
-                      style={{ textDecoration: 'none' }}
-                    >
-                      YouTube'da Konuyu Ara
-                      <ExternalLink size={15} />
-                    </a>
-                    <button
-                      type="button"
-                      className="kokiz-btn kokiz-btn-primary"
-                      onClick={() => void nextContinuousQuestion()}
-                    >
-                      Sonraki Soru
-                    </button>
-                  </div>
-
-                  {continuousAkis.aiError && (
-                    <div style={{ color: 'var(--danger)', fontSize: 13 }}>{continuousAkis.aiError}</div>
-                  )}
-
-                  {continuousAkis.aiResult && (
-                    <div className="kokiz-card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      <span className="kokiz-tag" style={{ background: 'var(--violet-container)', color: 'var(--violet-bright)', alignSelf: 'flex-start' }}>
-                        {continuousAkis.aiResult.misconceptionName}
-                      </span>
-                      <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-secondary)' }}>
-                        <strong>Bilişsel Tetikleyici:</strong> {continuousAkis.aiResult.cognitiveTrigger}
-                      </p>
-                      <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-secondary)' }}>
-                        <strong>Karşı Örnek:</strong> {continuousAkis.aiResult.counterExample}
-                      </p>
-                      <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'var(--ink-secondary)' }}>
-                        {continuousAkis.aiResult.repairSteps.map((s, idx) => (
-                          <li key={idx}>{s}</li>
-                        ))}
-                      </ul>
-                      <div style={{ fontSize: 12, color: 'var(--ink-tertiary)' }}>{continuousAkis.aiResult.confidenceNote}</div>
-                    </div>
-                  )}
-                  <AiDisclaimerStrip />
-                </div>
+              {hasUsedGuestTrial('akis') && (
+                <GuestTrialInlineBanner
+                  featureName="Sürekli Akış"
+                  onSignUpClick={() => openAuthSheet('register')}
+                />
               )}
             </section>
           )}
 
           {continuousAkis.sessionFinished && (
-            <section className="kokiz-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <h2 className="font-display" style={{ fontSize: 22 }}>
-                Akış Teşhis Özeti
-              </h2>
-              <p style={{ margin: 0, fontSize: 14, color: 'var(--ink-secondary)' }}>
-                Çözülen soru: <strong>{continuousAkis.solvedCount}</strong> | Doğru yanıt:{' '}
-                <strong>{continuousAkis.correctCount}</strong>
-              </p>
+            <section
+              className="kokiz-card"
+              style={{ borderColor: 'color-mix(in srgb, var(--cyan) 55%, transparent)', display: 'flex', flexDirection: 'column', gap: 14 }}
+            >
+              <div>
+                <AccentTag
+                  text="SÜREKLİ AKIŞ ÖZETİ"
+                  accentColor="var(--cyan-bright)"
+                  containerColor="var(--cyan-container)"
+                />
+              </div>
+              <div>
+                <h2 className="font-headline" style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink-primary)' }}>
+                  Oturum Tamamlandı
+                </h2>
+                <p style={{ fontSize: 14, color: 'var(--ink-secondary)', marginTop: 4 }}>
+                  Konu: {continuousAkis.topicPrompt}
+                </p>
+              </div>
+
+              <div className="kokiz-grid-3">
+                <SummaryStatBox label="Çözülen" value={`${continuousAkis.solvedCount}`} accent="var(--violet-bright)" />
+                <SummaryStatBox label="Doğru" value={`${continuousAkis.correctCount}`} accent="var(--success)" />
+                <SummaryStatBox label="İsabet" value={`%${continuousAccuracy}`} accent="var(--cyan-bright)" />
+              </div>
+
               {continuousAkis.caughtMisconceptions.length > 0 && (
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
-                    Tespit Edilip Eksiklerim Listesine Eklenen Yanılgılar:
+                <div
+                  className="kokiz-surface-inner"
+                  style={{ borderColor: 'color-mix(in srgb, var(--amber) 45%, transparent)' }}
+                >
+                  <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--amber-bright)' }}>
+                    EKSİKLERİM'E KAYDEDİLEN YANILGILAR
                   </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    {continuousAkis.caughtMisconceptions.map((m) => (
-                      <span
-                        key={m}
-                        className="kokiz-tag"
-                        style={{ background: 'var(--amber-container)', color: 'var(--amber-bright)' }}
-                      >
-                        {m}
-                      </span>
+                  <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {continuousAkis.caughtMisconceptions.map((name) => (
+                      <div key={name} style={{ fontSize: 12.5, color: 'var(--ink-primary)' }}>
+                        - {name}
+                      </div>
                     ))}
                   </div>
                 </div>
               )}
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                <button type="button" className="kokiz-btn kokiz-btn-primary" onClick={resetContinuousAkis}>
-                  <RotateCcw size={16} />
-                  Yeni Akış Başlat
-                </button>
-                <button type="button" className="kokiz-btn kokiz-btn-outline" onClick={() => navigate('eksiklerim')}>
-                  Eksiklerim Defterine Git
-                </button>
-              </div>
-            </section>
-          )}
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {!isSignedIn && (
-            <div
-              className="kokiz-card-muted"
-              style={{
-                borderColor: quickScanTrialUsed ? 'var(--amber)' : 'var(--cyan)',
-                fontSize: 13,
-                color: 'var(--ink-secondary)'
-              }}
-            >
-              {quickScanTrialUsed
-                ? 'Hızlı Tarama Denemesi misafir hakkın kullanıldı. Sürekli Akış ayrı hakkıyla devam edebilir veya Google ile oturum açabilirsin.'
-                : 'Misafir Modu: 10 soruluk tam Hızlı Tarama Denemesi başlatmak için ayrı 1 ücretsiz misafir hakkın var.'}
-            </div>
-          )}
 
-          {!quickScan.active && !quickScan.report && (
-            <section className="kokiz-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <h2 className="font-display" style={{ fontSize: 20 }}>
-                10 Soruluk Hızlı Tarama Denemesi
-              </h2>
-              <p style={{ margin: 0, fontSize: 14, color: 'var(--ink-secondary)' }}>
-                Belirlediğin ders veya konu kapsamından 10 soruluk deneme üretilir. Bitirdiğinde yanlışlarından doğan eksik
-                konular otomatik olarak Eksiklerim listene eklenir.
-              </p>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                <input
-                  type="text"
-                  className="kokiz-input"
-                  style={{ flex: 1, minWidth: 240 }}
-                  value={quickScan.scopePrompt}
-                  onChange={(e) => setQuickScanScope(e.target.value)}
-                  placeholder="Örn: TYT Matematik ve Fizik Karma, Limit-Türev..."
-                />
+              <div className="kokiz-grid-2">
                 <button
                   type="button"
-                  className="kokiz-btn kokiz-btn-cyan"
-                  onClick={() => void startQuickScan(quickScan.scopePrompt)}
+                  className="kokiz-btn kokiz-btn-outline"
+                  onClick={() => navigate('eksiklerim')}
                 >
-                  <Sparkles size={16} />
-                  10 Soruluk Tarama Başlat
+                  Eksiklerim'e Git
+                </button>
+                <button
+                  type="button"
+                  className="kokiz-btn kokiz-btn-primary"
+                  onClick={resetContinuousAkis}
+                >
+                  <RotateCcw size={17} />
+                  <span>Yeni Konu Seç</span>
                 </button>
               </div>
-              <AiDisclaimerStrip />
             </section>
           )}
 
-          {quickScan.active && quickScan.loading && (
-            <div className="kokiz-card" style={{ textAlign: 'center', padding: 32 }}>
-              <div className="font-display" style={{ fontSize: 18 }}>
-                10 soruluk tarama paketi hazırlanıyor...
-              </div>
-            </div>
-          )}
+          {continuousAkis.sessionActive && (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div
+                    className="font-headline"
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      color: 'var(--cyan-bright)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    {continuousAkis.topicPrompt.toUpperCase()}
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--ink-tertiary)', marginTop: 2 }}>
+                    Soru #{continuousAkis.currentIndex + 1} • Çözülen: {continuousAkis.solvedCount} • Doğru:{' '}
+                    {continuousAkis.correctCount}
+                  </div>
+                </div>
 
-          {quickScan.active && !quickScan.loading && quickScan.questions[quickScan.currentIndex] && (
-            <section className="kokiz-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              {(() => {
-                const q = quickScan.questions[quickScan.currentIndex];
-                const chosen = quickScan.selectedAnswers[quickScan.currentIndex];
-                return (
-                  <>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                      <span className="kokiz-tag" style={{ background: 'var(--cyan-container)', color: 'var(--cyan-bright)' }}>
-                        Soru {quickScan.currentIndex + 1} / {quickScan.questions.length} • {q.topic}
-                      </span>
-                      <span className="font-mono" style={{ fontSize: 13, color: 'var(--ink-tertiary)' }}>
-                        {q.subject}
-                      </span>
+                <button
+                  type="button"
+                  className="kokiz-btn kokiz-btn-outline"
+                  style={{
+                    borderColor: 'color-mix(in srgb, var(--danger) 60%, transparent)',
+                    color: 'var(--danger)'
+                  }}
+                  onClick={finishContinuousAkis}
+                  data-testid="akis_finish_button"
+                >
+                  <Flag size={16} />
+                  <span>Bitir</span>
+                </button>
+              </div>
+
+              {continuousAkis.loadingInitial ? (
+                <div className="kokiz-card" style={{ textAlign: 'center', padding: '32px 20px' }}>
+                  <span className="kokiz-spinner" style={{ color: 'var(--violet-bright)' }} />
+                  <p style={{ fontSize: 14, color: 'var(--ink-primary)', marginTop: 12 }}>
+                    Gemini '{continuousAkis.topicPrompt}' konusunda sürekli soru akışını hazırlıyor...
+                  </p>
+                </div>
+              ) : currentQuestion ? (
+                <>
+                  <section className="kokiz-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                      <AccentTag
+                        text={currentQuestion.subject.toUpperCase()}
+                        accentColor="var(--violet-bright)"
+                        containerColor="var(--violet-container)"
+                      />
+                      <AccentTag
+                        text={currentQuestion.difficulty}
+                        accentColor="var(--cyan-bright)"
+                        containerColor="var(--cyan-container)"
+                      />
                     </div>
-                    <h2 className="font-display" style={{ fontSize: 19, lineHeight: 1.45 }}>
-                      {q.question}
+
+                    <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--ink-tertiary)' }}>
+                      {currentQuestion.topic}
+                    </div>
+
+                    <h2
+                      className="font-headline"
+                      style={{ fontSize: 19, lineHeight: '27px', fontWeight: 700, color: 'var(--ink-primary)' }}
+                    >
+                      {currentQuestion.question}
                     </h2>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                      {q.options.map((opt, idx) => (
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                      {currentQuestion.options.map((optText, idx) => {
+                        const isSelected = continuousAkis.selectedOptionIndex === idx;
+                        const isCorrectOpt = idx === currentQuestion.answer;
+                        const border = continuousAkis.answerSubmitted
+                          ? isCorrectOpt
+                            ? 'var(--success)'
+                            : isSelected
+                              ? 'var(--danger)'
+                              : 'var(--surface-outline)'
+                          : isSelected
+                            ? 'var(--violet)'
+                            : 'var(--surface-outline)';
+                        const bg = continuousAkis.answerSubmitted
+                          ? isCorrectOpt
+                            ? 'color-mix(in srgb, var(--success-container) 70%, transparent)'
+                            : isSelected
+                              ? 'color-mix(in srgb, var(--danger-container) 70%, transparent)'
+                              : 'var(--bg-secondary)'
+                          : isSelected
+                            ? 'color-mix(in srgb, var(--violet-container) 75%, transparent)'
+                            : 'var(--bg-secondary)';
+
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            disabled={continuousAkis.answerSubmitted}
+                            onClick={() => selectContinuousOption(idx)}
+                            data-testid={`akis_option_${idx}`}
+                            style={{
+                              width: '100%',
+                              display: 'flex',
+                              alignItems: 'flex-start',
+                              gap: 12,
+                              padding: '13px 14px',
+                              borderRadius: 14,
+                              border: `1.2px solid ${border}`,
+                              background: bg,
+                              color: 'var(--ink-primary)',
+                              textAlign: 'left',
+                              cursor: continuousAkis.answerSubmitted ? 'default' : 'pointer',
+                              fontSize: 14,
+                              lineHeight: '20px'
+                            }}
+                          >
+                            <span
+                              className="font-headline"
+                              style={{
+                                width: 28,
+                                height: 28,
+                                borderRadius: '50%',
+                                background:
+                                  isSelected || (continuousAkis.answerSubmitted && isCorrectOpt)
+                                    ? `color-mix(in srgb, ${border} 24%, transparent)`
+                                    : 'var(--surface-card)',
+                                color:
+                                  isSelected || (continuousAkis.answerSubmitted && isCorrectOpt)
+                                    ? 'var(--ink-primary)'
+                                    : 'var(--ink-tertiary)',
+                                fontSize: 12,
+                                fontWeight: 700,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0
+                              }}
+                            >
+                              {OPTION_LETTERS[idx] ?? String(idx + 1)}
+                            </span>
+                            <span style={{ flex: 1, paddingTop: 3 }}>{optText}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {!continuousAkis.answerSubmitted && (
+                      <button
+                        type="button"
+                        disabled={continuousAkis.selectedOptionIndex === null}
+                        onClick={submitContinuousAnswer}
+                        className="kokiz-btn kokiz-btn-primary kokiz-btn-lg"
+                        style={{ width: '100%' }}
+                        data-testid="akis_submit_button"
+                      >
+                        Yanıtı Kontrol Et
+                      </button>
+                    )}
+                  </section>
+
+                  {continuousAkis.answerSubmitted && (() => {
+                    const selected = continuousAkis.selectedOptionIndex ?? -1;
+                    const isCorrect = selected === currentQuestion.answer;
+                    const diagnostic = currentQuestion.optionDiagnostics[selected];
+
+                    return (
+                      <section
+                        className="kokiz-card"
+                        style={{
+                          borderColor: isCorrect
+                            ? 'color-mix(in srgb, var(--success) 60%, transparent)'
+                            : 'color-mix(in srgb, var(--amber) 60%, transparent)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 14
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          {isCorrect ? (
+                            <CheckCircle2 size={24} style={{ color: 'var(--success)', flexShrink: 0 }} />
+                          ) : (
+                            <Info size={24} style={{ color: 'var(--amber-bright)', flexShrink: 0 }} />
+                          )}
+                          <div>
+                            <div
+                              className="font-headline"
+                              style={{
+                                fontSize: 16,
+                                fontWeight: 700,
+                                color: isCorrect ? 'var(--success)' : 'var(--amber-bright)'
+                              }}
+                            >
+                              {isCorrect
+                                ? 'Doğru Kavramsal Karar'
+                                : `Kök Yanılgı Teşhisi: ${diagnostic?.misconceptionName ?? 'Kavram Yanılgısı'}`}
+                            </div>
+                            {!isCorrect && (
+                              <div style={{ fontSize: 12, color: 'var(--ink-tertiary)', marginTop: 2 }}>
+                                Bu teşhis Eksiklerim haritana eklendi.
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {!isCorrect && diagnostic && (
+                          <p style={{ fontSize: 14, lineHeight: '21px', color: 'var(--ink-primary)' }}>
+                            {diagnostic.briefExplanation}
+                          </p>
+                        )}
+
+                        <hr className="kokiz-divider" />
+
+                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                          <Lightbulb size={18} style={{ color: 'var(--cyan-bright)', flexShrink: 0, marginTop: 2 }} />
+                          <div>
+                            <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--cyan-bright)' }}>
+                              KÖK İPUCU
+                            </div>
+                            <p style={{ fontSize: 14, lineHeight: '21px', color: 'var(--ink-secondary)', marginTop: 4 }}>
+                              {currentQuestion.rootHint}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="kokiz-surface-inner">
+                          <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--violet-bright)' }}>
+                            HEDEF KAZANIM
+                          </div>
+                          <p style={{ fontSize: 12.5, lineHeight: '19px', color: 'var(--ink-secondary)', marginTop: 4 }}>
+                            {currentQuestion.learningOutcome}
+                          </p>
+                        </div>
+
+                        {!isCorrect && (
+                          <>
+                            <hr className="kokiz-divider" />
+                            <div>
+                              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-primary)', marginBottom: 8 }}>
+                                Neden bu şıkkı seçtin? (İsteğe bağlı, anonim analiz)
+                              </div>
+                              <textarea
+                                className="kokiz-textarea"
+                                rows={3}
+                                value={continuousAkis.studentReasoning}
+                                onChange={(e) => setContinuousReasoning(e.target.value)}
+                                placeholder="Kısa açıklamanı yaz; AI neden bu yanılgıya düştüğünü açsın."
+                                data-testid="akis_reasoning_input"
+                              />
+                              <button
+                                type="button"
+                                disabled={continuousAkis.aiLoading}
+                                onClick={() => void requestContinuousDiagnosis()}
+                                className="kokiz-btn kokiz-btn-cyan"
+                                style={{ width: '100%', marginTop: 10 }}
+                                data-testid="akis_ai_diagnose_button"
+                              >
+                                {continuousAkis.aiLoading ? (
+                                  <>
+                                    <span className="kokiz-spinner" />
+                                    <span>Kök yanılgı analiz ediliyor...</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Sparkles size={17} />
+                                    <span>Kök Yanılgıyı Derin Analiz Et</span>
+                                  </>
+                                )}
+                              </button>
+
+                              {continuousAkis.aiError && (
+                                <div
+                                  style={{
+                                    marginTop: 10,
+                                    padding: 12,
+                                    borderRadius: 12,
+                                    background: 'var(--danger-container)',
+                                    border: '1px solid color-mix(in srgb, var(--danger) 50%, transparent)',
+                                    fontSize: 12.5,
+                                    color: 'var(--ink-primary)'
+                                  }}
+                                >
+                                  {continuousAkis.aiError}
+                                </div>
+                              )}
+
+                              {continuousAkis.aiResult && (
+                                <div
+                                  className="kokiz-surface-inner"
+                                  style={{
+                                    marginTop: 12,
+                                    borderColor: 'color-mix(in srgb, var(--cyan) 45%, transparent)',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: 10
+                                  }}
+                                >
+                                  <div>
+                                    <AccentTag
+                                      text={continuousAkis.aiResult.misconceptionName}
+                                      accentColor="var(--cyan-bright)"
+                                      containerColor="var(--cyan-container)"
+                                    />
+                                  </div>
+                                  <p style={{ fontSize: 14, color: 'var(--ink-primary)' }}>
+                                    {continuousAkis.aiResult.cognitiveTrigger}
+                                  </p>
+                                  <div>
+                                    <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--amber-bright)' }}>
+                                      KARŞI ÖRNEK
+                                    </div>
+                                    <p style={{ fontSize: 13, color: 'var(--ink-secondary)', marginTop: 3 }}>
+                                      {continuousAkis.aiResult.counterExample}
+                                    </p>
+                                  </div>
+                                  <div>
+                                    <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--violet-bright)' }}>
+                                      ONARIM ADIMLARI
+                                    </div>
+                                    <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                                      {continuousAkis.aiResult.repairSteps.map((step, stepIdx) => (
+                                        <div key={stepIdx} style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>
+                                          {stepIdx + 1}. {step}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                  <AiDisclaimerStrip />
+                                </div>
+                              )}
+                            </div>
+                          </>
+                        )}
+
+                        <div className="kokiz-grid-2">
+                          <button
+                            type="button"
+                            className="kokiz-btn kokiz-btn-outline"
+                            onClick={() => openQuestionInLab(currentQuestion)}
+                            data-testid="akis_open_lab_button"
+                          >
+                            <FlaskConical size={17} style={{ color: 'var(--cyan-bright)' }} />
+                            <span>kökiz Lab</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="kokiz-btn kokiz-btn-primary"
+                            onClick={() => void nextContinuousQuestion()}
+                            data-testid="akis_next_button"
+                          >
+                            <span>Sonraki Soru</span>
+                            <ArrowRight size={17} />
+                          </button>
+                        </div>
+
+                        {hasUsedGuestTrial('akis') && (
+                          <GuestTrialInlineBanner
+                            featureName="Akış"
+                            onSignUpClick={() => openAuthSheet('register')}
+                          />
+                        )}
+                      </section>
+                    );
+                  })()}
+                </>
+              ) : null}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* QUICK SCAN MODE (HIZLI TARAMA DENEMESI) */}
+      {akisSubMode === 'quick_scan' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {quickScan.report ? (
+            <section
+              className="kokiz-card"
+              style={{ borderColor: 'color-mix(in srgb, var(--cyan) 55%, transparent)', display: 'flex', flexDirection: 'column', gap: 12 }}
+              data-testid="quick_scan_report_card"
+            >
+              <div>
+                <AccentTag
+                  text="HIZLI TARAMA DENEMESİ RAPORU"
+                  accentColor="var(--cyan-bright)"
+                  containerColor="var(--cyan-container)"
+                />
+              </div>
+
+              <div>
+                <h2 className="font-headline" style={{ fontSize: 24, fontWeight: 700, color: 'var(--ink-primary)' }}>
+                  {quickScan.report.correctCount} / {quickScan.report.questions.length} Doğru
+                </h2>
+                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--violet-bright)', marginTop: 4 }}>
+                  Kapsam: {quickScan.report.scopePrompt}
+                </div>
+                <p style={{ fontSize: 14, lineHeight: '21px', color: 'var(--ink-secondary)', marginTop: 8 }}>
+                  {quickScan.report.overallSummary}
+                </p>
+              </div>
+
+              {quickScan.report.deficiencies.length > 0 && (
+                <>
+                  <div
+                    style={{
+                      padding: 12,
+                      borderRadius: 12,
+                      background: 'var(--amber-container)',
+                      border: '1px solid color-mix(in srgb, var(--amber) 45%, transparent)',
+                      fontSize: 12.5,
+                      lineHeight: '18px',
+                      color: 'var(--ink-primary)'
+                    }}
+                  >
+                    Tespit edilen {quickScan.report.deficiencies.length} eksik konu otomatik olarak Eksiklerim listene
+                    eklendi. Aşağıdaki YouTube kartlarından doğrudan konu anlatımı açabilirsin.
+                  </div>
+
+                  <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--amber-bright)' }}>
+                    EKSİK KONULAR VE YOUTUBE KONU ANLATIMLARI
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {quickScan.report.deficiencies.map((def, idx) => {
+                      const ytUrl = buildYouTubeSearchUrl(
+                        `${def.subject} ${def.topic} ${def.misconceptionName} konu anlatımı`
+                      );
+                      return (
+                        <div
+                          key={`${def.questionId}_${idx}`}
+                          className="kokiz-surface-inner"
+                          style={{ borderColor: 'var(--surface-outline)', display: 'flex', flexDirection: 'column', gap: 6 }}
+                        >
+                          <div>
+                            <AccentTag
+                              text={`${def.subject} • ${def.topic}`}
+                              accentColor="var(--violet-bright)"
+                              containerColor="var(--violet-container)"
+                            />
+                          </div>
+                          <div style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--ink-primary)' }}>
+                            {def.misconceptionName}
+                          </div>
+                          <div style={{ fontSize: 12, color: 'var(--ink-tertiary)' }}>
+                            Seçimin: {def.selectedOptionText} | Doğru: {def.correctOptionText}
+                          </div>
+                          <p style={{ fontSize: 13, lineHeight: '19px', color: 'var(--ink-secondary)' }}>
+                            {def.rootHint}
+                          </p>
+                          <a
+                            href={ytUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={() => showBanner(`${def.topic} için YouTube konu anlatımı yeni sekmede açıldı.`)}
+                            data-testid={`quick_scan_youtube_${idx}`}
+                            style={{
+                              marginTop: 4,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 12,
+                              padding: '10px 12px',
+                              borderRadius: 12,
+                              background: 'var(--surface-card)',
+                              border: '1px solid color-mix(in srgb, var(--danger) 40%, transparent)',
+                              color: 'var(--ink-primary)',
+                              textDecoration: 'none'
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                              <Youtube size={20} style={{ color: 'var(--danger)', flexShrink: 0 }} />
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ fontSize: 13, fontWeight: 600 }}>{def.topic} — Konu Anlatımı</div>
+                                <div style={{ fontSize: 11.5, color: 'var(--ink-tertiary)' }}>
+                                  {def.misconceptionName} için en popüler YouTube anlatımlarını aç.
+                                </div>
+                              </div>
+                            </div>
+                            <ExternalLink size={16} style={{ color: 'var(--ink-tertiary)', flexShrink: 0 }} />
+                          </a>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+
+              <AiDisclaimerStrip />
+
+              <div className="kokiz-grid-2">
+                <button
+                  type="button"
+                  className="kokiz-btn kokiz-btn-outline"
+                  onClick={() => navigate('eksiklerim')}
+                  data-testid="quick_scan_go_eksiklerim_button"
+                >
+                  Eksiklerim'e Git
+                </button>
+                <button
+                  type="button"
+                  className="kokiz-btn kokiz-btn-primary"
+                  onClick={resetQuickScan}
+                  data-testid="quick_scan_reset_button"
+                >
+                  <RotateCcw size={17} />
+                  <span>Yeni Tarama</span>
+                </button>
+              </div>
+            </section>
+          ) : quickScan.active ? (
+            quickScan.loading ? (
+              <div className="kokiz-card" style={{ textAlign: 'center', padding: '32px 20px' }}>
+                <span className="kokiz-spinner" style={{ color: 'var(--cyan-bright)' }} />
+                <p style={{ fontSize: 14.5, color: 'var(--ink-primary)', marginTop: 12 }}>
+                  10 soruluk Hızlı Tarama Denemesi hazırlanıyor...
+                </p>
+                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--violet-bright)', marginTop: 4 }}>
+                  {quickScan.scopePrompt}
+                </div>
+              </div>
+            ) : quickCurrent ? (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span className="font-headline" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--cyan-bright)' }}>
+                    SORU {quickScan.currentIndex + 1} / {quickScan.questions.length}
+                  </span>
+                  <button type="button" className="kokiz-btn kokiz-btn-ghost" onClick={resetQuickScan}>
+                    Taramayı İptal Et
+                  </button>
+                </div>
+
+                <div
+                  style={{
+                    width: '100%',
+                    height: 6,
+                    borderRadius: 3,
+                    background: 'var(--surface-highlight)',
+                    overflow: 'hidden'
+                  }}
+                >
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${((quickScan.currentIndex + 1) / Math.max(1, quickScan.questions.length)) * 100}%`,
+                      background: 'var(--cyan-bright)',
+                      transition: 'width 200ms ease'
+                    }}
+                  />
+                </div>
+
+                <section className="kokiz-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <AccentTag
+                      text={quickCurrent.subject.toUpperCase()}
+                      accentColor="var(--violet-bright)"
+                      containerColor="var(--violet-container)"
+                    />
+                    <span style={{ fontSize: 12, color: 'var(--ink-tertiary)' }}>{quickCurrent.topic}</span>
+                  </div>
+
+                  <h2
+                    className="font-headline"
+                    style={{ fontSize: 19, lineHeight: '27px', fontWeight: 700, color: 'var(--ink-primary)' }}
+                  >
+                    {quickCurrent.question}
+                  </h2>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {quickCurrent.options.map((opt, idx) => {
+                      const chosen = quickScan.selectedAnswers[quickScan.currentIndex] === idx;
+                      return (
                         <button
                           key={idx}
                           type="button"
                           onClick={() => selectQuickScanOption(idx)}
+                          data-testid={`quick_scan_option_${idx}`}
                           style={{
-                            textAlign: 'left',
-                            padding: '13px 16px',
-                            borderRadius: 12,
-                            border: `1.5px solid ${chosen === idx ? 'var(--cyan)' : 'var(--surface-outline-subtle)'}`,
-                            background: chosen === idx ? 'var(--cyan-container)' : 'var(--bg-base)',
+                            width: '100%',
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            gap: 12,
+                            padding: '13px 14px',
+                            borderRadius: 14,
+                            border: `1.2px solid ${chosen ? 'var(--violet)' : 'var(--surface-outline)'}`,
+                            background: chosen
+                              ? 'color-mix(in srgb, var(--violet-container) 72%, transparent)'
+                              : 'var(--bg-secondary)',
                             color: 'var(--ink-primary)',
+                            textAlign: 'left',
                             cursor: 'pointer',
-                            fontSize: 14
+                            fontSize: 14,
+                            lineHeight: '20px'
                           }}
                         >
-                          <strong className="font-mono" style={{ marginRight: 10 }}>
-                            {String.fromCharCode(65 + idx)})
-                          </strong>
-                          {opt}
+                          <span
+                            className="font-headline"
+                            style={{
+                              width: 28,
+                              height: 28,
+                              borderRadius: '50%',
+                              background: chosen ? 'var(--violet)' : 'var(--surface-card)',
+                              color: chosen ? '#ffffff' : 'var(--ink-tertiary)',
+                              fontSize: 12,
+                              fontWeight: 700,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0
+                            }}
+                          >
+                            {OPTION_LETTERS[idx] ?? String(idx + 1)}
+                          </span>
+                          <span style={{ flex: 1, paddingTop: 3 }}>{opt}</span>
                         </button>
-                      ))}
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                      <button type="button" className="kokiz-btn kokiz-btn-primary" onClick={nextQuickScanOrFinish}>
-                        {quickScan.currentIndex < quickScan.questions.length - 1 ? 'Sonraki Soru' : 'Taramayı Bitir ve Raporla'}
+                      );
+                    })}
+                  </div>
+
+                  {(() => {
+                    const isLast = quickScan.currentIndex >= quickScan.questions.length - 1;
+                    const hasSelection = quickScan.selectedAnswers[quickScan.currentIndex] !== undefined;
+                    return (
+                      <button
+                        type="button"
+                        disabled={!hasSelection}
+                        onClick={nextQuickScanOrFinish}
+                        className={`kokiz-btn ${isLast ? 'kokiz-btn-cyan' : 'kokiz-btn-primary'} kokiz-btn-lg`}
+                        style={{ width: '100%' }}
+                        data-testid="quick_scan_next_button"
+                      >
+                        {isLast
+                          ? `Taramayı Tamamla (${quickScan.questions.length}/${quickScan.questions.length})`
+                          : `Sonraki Soru (${quickScan.currentIndex + 1}/${quickScan.questions.length})`}
                       </button>
-                    </div>
-                  </>
-                );
-              })()}
-            </section>
-          )}
-
-          {quickScan.report && (
-            <section className="kokiz-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                <div>
-                  <span className="kokiz-tag" style={{ background: 'var(--success-container)', color: 'var(--success)' }}>
-                    Hızlı Tarama Raporu
-                  </span>
-                  <h2 className="font-display" style={{ fontSize: 22, marginTop: 8 }}>
-                    {quickScan.report.correctCount} / {quickScan.report.questions.length} Doğru
-                  </h2>
-                </div>
-                <button type="button" className="kokiz-btn kokiz-btn-outline" onClick={resetQuickScan}>
-                  <RotateCcw size={16} />
-                  Yeni Tarama
-                </button>
+                    );
+                  })()}
+                </section>
+              </>
+            ) : null
+          ) : (
+            <section className="kokiz-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div>
+                <AccentTag
+                  text="10 SORULUK KISA TESPİT"
+                  accentColor="var(--amber-bright)"
+                  containerColor="var(--amber-container)"
+                />
               </div>
-              <p style={{ margin: 0, fontSize: 14, color: 'var(--ink-secondary)' }}>{quickScan.report.overallSummary}</p>
+              <h2 className="font-headline" style={{ fontSize: 20, fontWeight: 700, color: 'var(--ink-primary)' }}>
+                Hızlı Tarama Denemesi
+              </h2>
+              <p style={{ fontSize: 14, lineHeight: '21px', color: 'var(--ink-secondary)' }}>
+                Kısa bir kapsam veya konu yaz. Gemini 10 soruluk tanı denemesi oluşturur; bitirdiğinde eksik konuların
+                otomatik Eksiklerim'e eklenir ve YouTube anlatım videoları listelenir.
+              </p>
 
-              {quickScan.report.deficiencies.length > 0 && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  <h3 className="font-display" style={{ fontSize: 17 }}>
-                    Tespit Edilen Eksik Noktalar
-                  </h3>
-                  {quickScan.report.deficiencies.map((def, idx) => (
-                    <div key={`${def.questionId}_${idx}`} className="kokiz-card-muted" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
-                        <strong>{def.misconceptionName}</strong>
-                        <span className="kokiz-tag" style={{ background: 'var(--amber-container)', color: 'var(--amber-bright)' }}>
-                          {def.subject} • {def.topic}
-                        </span>
-                      </div>
-                      <div style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>{def.rootHint}</div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, fontSize: 12, color: 'var(--ink-tertiary)' }}>
-                        <span>Seçilen: {def.selectedOptionText}</span>
-                        <span>Doğru: {def.correctOptionText}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+              <div className="kokiz-chip-scroll">
+                {quickScopeChips.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    className={`kokiz-chip ${quickScan.scopePrompt.toLowerCase() === chip.toLowerCase() ? 'selected' : ''}`}
+                    onClick={() => setQuickScanScope(chip)}
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="quick_scan_topic_input"
+                  style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink-tertiary)', marginBottom: 6 }}
+                >
+                  Tarama Kapsamı / Konu
+                </label>
+                <input
+                  id="quick_scan_topic_input"
+                  className="kokiz-input"
+                  value={quickScan.scopePrompt}
+                  onChange={(e) => setQuickScanScope(e.target.value)}
+                  placeholder="Örn: Türev ve Limit Karma, Newton Dinamiği, Kimyasal Denge..."
+                  data-testid="quick_scan_topic_input"
+                />
+              </div>
+
+              <button
+                type="button"
+                className="kokiz-btn kokiz-btn-primary kokiz-btn-lg"
+                style={{ width: '100%', marginTop: 4 }}
+                onClick={() => void startQuickScan(quickScan.scopePrompt)}
+                data-testid="quick_scan_start_button"
+              >
+                <CheckCircle2 size={19} />
+                <span>10 Soruluk Taramayı Başlat</span>
+              </button>
+
+              {hasUsedGuestTrial('hizli_tarama') && (
+                <GuestTrialInlineBanner
+                  featureName="Hızlı Tarama Denemesi"
+                  onSignUpClick={() => openAuthSheet('register')}
+                />
               )}
-              <AiDisclaimerStrip />
             </section>
           )}
         </div>
@@ -550,3 +982,23 @@ export const AkisPage: React.FC = () => {
     </div>
   );
 };
+
+const SummaryStatBox: React.FC<{ label: string; value: string; accent: string }> = ({
+  label,
+  value,
+  accent
+}) => (
+  <div
+    className="kokiz-surface-inner"
+    style={{
+      textAlign: 'center',
+      padding: '12px 10px',
+      borderColor: `color-mix(in srgb, ${accent} 35%, transparent)`
+    }}
+  >
+    <div style={{ fontSize: 11.5, color: 'var(--ink-tertiary)' }}>{label}</div>
+    <div className="font-headline" style={{ fontSize: 20, fontWeight: 700, color: accent, marginTop: 2 }}>
+      {value}
+    </div>
+  </div>
+);

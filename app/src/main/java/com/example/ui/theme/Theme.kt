@@ -214,7 +214,7 @@ val KokizShapes = Shapes(
 
 @Composable
 fun KokizTheme(
-    themeMode: KokizThemeMode = KokizThemeMode.WARM_LINEN,
+    themeMode: KokizThemeMode = KokizThemeMode.PURE_BLACK,
     content: @Composable () -> Unit
 ) {
     val extendedColors = when (themeMode) {

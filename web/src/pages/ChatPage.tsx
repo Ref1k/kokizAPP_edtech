@@ -1,14 +1,16 @@
-import React, { useState } from 'react';
-import { MessageSquare, Send, Trash2, Volume2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Calendar, Lock, RefreshCw, Send, Sparkles, Trash2, Volume2 } from 'lucide-react';
 import { useKokiz } from '../context/KokizContext';
-import { AiDisclaimerStrip } from '../components/KokizChrome';
-import { ChatRoleKey } from '../types/kokiz';
+import { AccentTag, AiDisclaimerStrip } from '../components/KokizChrome';
+import { GuestTrialInlineBanner } from '../components/LegalSecurity';
 import { kokizAudio } from '../services/audio';
+import { CHAT_ROLE_META, ChatRoleKey } from '../types/kokiz';
 
-const ROLES: Array<{ key: ChatRoleKey; label: string; desc: string }> = [
-  { key: 'socratic', label: 'Sokratik Koç', desc: 'Cevabı doğrudan vermek yerine yönlendirici sorular sorar.' },
-  { key: 'fast', label: 'Hızlı Kontrol', desc: 'Kavramı en fazla 4 net cümlede özetleyerek kontrol eder.' },
-  { key: 'stem', label: 'Türev & Fizik Uzmanı', desc: 'Matematik ve mekanik problemlerinde adım adım kök neden arar.' }
+const STARTER_PROMPTS = [
+  'Kapalı aralıkta neden uç noktaları da kontrol ediyoruz?',
+  'Sabit hızda neden net kuvvet sıfır olur?',
+  'Etki-tepki ile denge kuvveti arasındaki fark nedir?',
+  "f'(0) = 0 olduğu halde neden ekstremum olmayabilir?"
 ];
 
 export const ChatPage: React.FC = () => {
@@ -18,138 +20,309 @@ export const ChatPage: React.FC = () => {
     chatMessages,
     chatLoading,
     sendChatMessage,
+    retryChatMessage,
+    saveMessageToProgram,
     clearChatHistory,
     prefs,
+    setKvkkConsent,
     hasUsedGuestTrial,
-    isSignedIn
+    openAuthSheet
   } = useKokiz();
 
-  const [draft, setDraft] = useState('');
-  const trialUsed = hasUsedGuestTrial('sohbet');
+  const [input, setInput] = useState('');
+  const threadEndRef = useRef<HTMLDivElement | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const text = draft.trim();
-    if (!text || chatLoading) return;
-    setDraft('');
-    void sendChatMessage(text);
+  useEffect(() => {
+    threadEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [chatMessages.length, chatLoading]);
+
+  const roleBadges: Record<ChatRoleKey, string> = {
+    socratic: 'SOKRATİK DİYALOG',
+    fast: 'HIZLI ÖZET',
+    stem: 'MATEMATİK & FİZİK'
+  };
+
+  const handleSend = () => {
+    const trimmed = input.trim();
+    if (!trimmed || chatLoading) return;
+    setInput('');
+    void sendChatMessage(trimmed);
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <section className="kokiz-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-          <div>
-            <h1 className="font-display" style={{ fontSize: 24 }}>
-              kökiz Sohbet
-            </h1>
-            <p style={{ margin: '4px 0 0', fontSize: 14, color: 'var(--ink-secondary)' }}>
-              İhtiyacına göre çalışma rolünü seç; ad ve soyad paylaşmadan kavramsal destek al.
-            </p>
-          </div>
-          <button type="button" className="kokiz-btn kokiz-btn-outline" onClick={clearChatHistory}>
-            <Trash2 size={15} />
-            Sohbeti Temizle
-          </button>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {/* Header & Clear */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <AccentTag
+            text={roleBadges[chatRole]}
+            accentColor="var(--cyan-bright)"
+            containerColor="var(--cyan-container)"
+          />
+          <h1
+            className="font-headline"
+            style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink-primary)', marginTop: 6 }}
+          >
+            kökiz Sohbet
+          </h1>
         </div>
+        <button
+          type="button"
+          className="kokiz-icon-btn"
+          onClick={clearChatHistory}
+          aria-label="Sohbeti temizle"
+          data-testid="chat_clear_button"
+        >
+          <Trash2 size={19} style={{ color: 'var(--ink-tertiary)' }} />
+        </button>
+      </div>
 
-        <div className="kokiz-grid-3">
-          {ROLES.map((r) => (
+      {/* Role Chips */}
+      <div className="kokiz-chip-scroll">
+        {(Object.keys(CHAT_ROLE_META) as ChatRoleKey[]).map((key) => {
+          const selected = chatRole === key;
+          return (
             <button
-              key={r.key}
+              key={key}
               type="button"
-              onClick={() => setChatRole(r.key)}
-              className="kokiz-card-muted"
+              className={`kokiz-chip ${selected ? 'selected' : ''}`}
+              onClick={() => setChatRole(key)}
+              data-testid={`chat_role_${key}`}
+            >
+              {CHAT_ROLE_META[key].title}
+            </button>
+          );
+        })}
+      </div>
+
+      <AiDisclaimerStrip />
+
+      {/* Message Thread */}
+      <section
+        className="kokiz-card"
+        style={{
+          padding: 14,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10,
+          minHeight: 340,
+          maxHeight: '52vh',
+          overflowY: 'auto'
+        }}
+        data-testid="chat_message_list"
+      >
+        {chatMessages.map((msg) => {
+          const isCoachNote =
+            !msg.isFromUser && !msg.isError && !msg.id.startsWith('welcome_') && msg.text.trim().length > 0;
+          return (
+            <div
+              key={msg.id}
               style={{
-                textAlign: 'left',
-                cursor: 'pointer',
-                borderColor: chatRole === r.key ? 'var(--violet)' : 'var(--surface-outline-subtle)',
-                background: chatRole === r.key ? 'var(--violet-container)' : 'var(--bg-secondary)',
-                color: 'var(--ink-primary)'
+                display: 'flex',
+                justifyContent: msg.isFromUser ? 'flex-end' : 'flex-start'
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 14 }}>
-                <MessageSquare size={15} />
-                {r.label}
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 4, lineHeight: 1.45 }}>{r.desc}</div>
-            </button>
-          ))}
-        </div>
-
-        {!isSignedIn && (
-          <div style={{ fontSize: 12.5, color: trialUsed ? 'var(--amber-bright)' : 'var(--ink-tertiary)' }}>
-            {trialUsed
-              ? 'kökiz Sohbet misafir hakkın kullanıldı. Sınırsız sohbet için Google ile giriş yap.'
-              : 'Misafir Modu: 1 ücretsiz kökiz Sohbet yanıtı deneyebilirsin.'}
-          </div>
-        )}
-      </section>
-
-      <section className="kokiz-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: 440, overflowY: 'auto', paddingRight: 4 }}>
-          {chatMessages.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: 24, color: 'var(--ink-tertiary)', fontSize: 14 }}>
-              Sohbet geçmişi temizlendi. Aşağıdan yeni bir soru yazabilirsin.
-            </div>
-          ) : (
-            chatMessages.map((msg) => (
               <div
-                key={msg.id}
                 style={{
-                  alignSelf: msg.isFromUser ? 'flex-end' : 'flex-start',
-                  maxWidth: '85%',
-                  padding: '12px 15px',
-                  borderRadius: 16,
-                  background: msg.isFromUser ? 'var(--violet-container)' : 'var(--bg-secondary)',
-                  border: '1px solid var(--surface-outline-subtle)',
-                  color: 'var(--ink-primary)'
+                  maxWidth: '88%',
+                  padding: '11px 14px',
+                  borderRadius: msg.isFromUser ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                  background: msg.isError
+                    ? 'var(--danger-container)'
+                    : msg.isFromUser
+                      ? 'var(--violet-container)'
+                      : 'var(--bg-secondary)',
+                  border: `1px solid ${
+                    msg.isError
+                      ? 'color-mix(in srgb, var(--danger) 50%, transparent)'
+                      : msg.isFromUser
+                        ? 'color-mix(in srgb, var(--violet) 55%, transparent)'
+                        : 'var(--surface-outline)'
+                  }`,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 4 }}>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink-tertiary)' }}>
-                    {msg.isFromUser ? 'Sen' : msg.roleTitle}
-                  </span>
-                  {!msg.isFromUser && (
-                    <button
-                      type="button"
-                      className="kokiz-btn kokiz-btn-ghost"
-                      style={{ minHeight: 28, padding: '2px 8px', fontSize: 11 }}
-                      onClick={() => kokizAudio.speakTurkish(msg.text, prefs.ttsEnabled)}
-                      aria-label="Yanıtı Sesli Oku"
-                    >
-                      <Volume2 size={14} />
-                      Dinle
-                    </button>
-                  )}
-                </div>
-                <div style={{ fontSize: 14, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{msg.text}</div>
-              </div>
-            ))
-          )}
-          {chatLoading && (
-            <div style={{ alignSelf: 'flex-start', fontSize: 13, color: 'var(--ink-tertiary)' }}>
-              kökiz düşünüyor...
-            </div>
-          )}
-        </div>
+                {!msg.isFromUser && (
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <Sparkles size={14} style={{ color: 'var(--cyan-bright)' }} />
+                      <span className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--cyan-bright)' }}>
+                        {msg.roleTitle || 'kökiz Koç'}
+                      </span>
+                    </div>
+                    {msg.text.trim().length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => kokizAudio.speakTurkish(msg.text, prefs.ttsEnabled)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          border: 'none',
+                          background: 'transparent',
+                          color: 'var(--ink-tertiary)',
+                          fontSize: 11.5,
+                          cursor: 'pointer',
+                          padding: 2
+                        }}
+                        aria-label="Sesli Dinle"
+                      >
+                        <Volume2 size={14} />
+                        <span>Dinle</span>
+                      </button>
+                    )}
+                  </div>
+                )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-          <input
-            type="text"
-            className="kokiz-input"
-            style={{ flex: 1, minWidth: 220 }}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="Takıldığın kavramı veya çözüm adımını yaz..."
-          />
-          <button type="submit" className="kokiz-btn kokiz-btn-primary" disabled={chatLoading || !draft.trim()}>
-            <Send size={15} />
-            Gönder
-          </button>
-        </form>
-        <AiDisclaimerStrip />
+                <div style={{ fontSize: 14, lineHeight: '21px', color: 'var(--ink-primary)', whiteSpace: 'pre-wrap' }}>
+                  {msg.text}
+                </div>
+
+                {msg.isError && (
+                  <button
+                    type="button"
+                    disabled={chatLoading}
+                    onClick={() => void retryChatMessage(msg.id)}
+                    className="kokiz-btn kokiz-btn-outline kokiz-btn-sm"
+                    style={{ alignSelf: 'flex-start', marginTop: 4 }}
+                    data-testid="chat_retry_button"
+                  >
+                    <RefreshCw size={15} />
+                    <span>Tekrar Dene</span>
+                  </button>
+                )}
+
+                {isCoachNote && (
+                  <button
+                    type="button"
+                    onClick={() => saveMessageToProgram(msg)}
+                    className="kokiz-btn kokiz-btn-outline kokiz-btn-sm"
+                    style={{
+                      alignSelf: 'flex-start',
+                      marginTop: 4,
+                      borderColor: 'color-mix(in srgb, var(--cyan) 45%, transparent)'
+                    }}
+                  >
+                    <Calendar size={15} style={{ color: 'var(--cyan-bright)' }} />
+                    <span>Programa Ekle</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+
+        {chatLoading && (
+          <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+            <div
+              className="kokiz-surface-inner"
+              style={{ width: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8 }}
+            >
+              <span className="kokiz-spinner" style={{ color: 'var(--cyan-bright)' }} />
+              <span style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>Yanıt hazırlanıyor...</span>
+            </div>
+          </div>
+        )}
+
+        {chatMessages.length <= 1 && (
+          <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-tertiary)' }}>
+              HIZLI BAŞLANGIÇ SORULARI
+            </div>
+            {STARTER_PROMPTS.map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                onClick={() => void sendChatMessage(prompt)}
+                className="kokiz-surface-inner kokiz-clickable-card"
+                style={{ fontSize: 13, color: 'var(--ink-secondary)' }}
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div ref={threadEndRef} />
       </section>
+
+      {hasUsedGuestTrial('sohbet') && !chatLoading && (
+        <GuestTrialInlineBanner
+          featureName="kökiz Sohbet"
+          onSignUpClick={() => openAuthSheet('register')}
+        />
+      )}
+
+      {/* KVKK Gate or Composer */}
+      {!prefs.kvkkConsent ? (
+        <div
+          style={{
+            padding: 12,
+            borderRadius: 14,
+            background: 'var(--amber-container)',
+            border: '1px solid color-mix(in srgb, var(--amber) 50%, transparent)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1 }}>
+            <Lock size={17} style={{ color: 'var(--amber-bright)', flexShrink: 0 }} />
+            <span style={{ fontSize: 12.5, color: 'var(--ink-primary)' }}>
+              Sohbet için KVKK anonim yapay zekâ onayını açmalısın.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setKvkkConsent(true)}
+            className="kokiz-btn kokiz-btn-outline kokiz-btn-sm"
+            style={{ borderColor: 'var(--amber-bright)', color: 'var(--amber-bright)' }}
+          >
+            Aç
+          </button>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <input
+            className="kokiz-input"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSend();
+              }
+            }}
+            placeholder="Takıldığın kavramı veya akıl yürütmeni yaz..."
+            data-testid="chat_input_field"
+          />
+          <button
+            type="button"
+            disabled={!input.trim() || chatLoading}
+            onClick={handleSend}
+            aria-label="Gönder"
+            data-testid="chat_send_button"
+            style={{
+              width: 50,
+              height: 50,
+              borderRadius: '50%',
+              border: 'none',
+              background: input.trim() && !chatLoading ? 'var(--violet)' : 'var(--surface-card)',
+              color: input.trim() && !chatLoading ? '#ffffff' : 'var(--ink-tertiary)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: input.trim() && !chatLoading ? 'pointer' : 'not-allowed',
+              flexShrink: 0
+            }}
+          >
+            <Send size={19} />
+          </button>
+        </div>
+      )}
     </div>
   );
 };

@@ -38,7 +38,7 @@ enum class KokizThemeMode(
 
     companion object {
         fun fromKey(raw: String?): KokizThemeMode =
-            entries.firstOrNull { it.key.equals(raw, ignoreCase = true) } ?: WARM_LINEN
+            entries.firstOrNull { it.key.equals(raw, ignoreCase = true) } ?: PURE_BLACK
     }
 }
 

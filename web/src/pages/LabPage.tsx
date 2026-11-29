@@ -1,30 +1,17 @@
-import React from 'react';
-import { Activity, Cpu, FlaskConical, RotateCcw, Sparkles } from 'lucide-react';
+import React, { useMemo } from 'react';
+import {
+  CheckCircle2,
+  FlaskConical,
+  GitBranch,
+  Lock,
+  MessageSquare,
+  RefreshCw,
+  Sparkles
+} from 'lucide-react';
 import { useKokiz } from '../context/KokizContext';
-import { AiDisclaimerStrip } from '../components/KokizChrome';
-import { DEMO_QUESTIONS } from '../data/seedData';
-import { LabMode, trialFeatureForLabMode } from '../types/kokiz';
-
-const LAB_MODES: Array<{ mode: LabMode; title: string; subtitle: string; icon: React.ReactNode }> = [
-  {
-    mode: 'ikna',
-    title: 'Beni İkna Et',
-    subtitle: 'Kavramsal iddianı savun; kökiz Sokratik karşı örnekle çelişkiyi göstersin.',
-    icon: <Sparkles size={17} />
-  },
-  {
-    mode: 'kopma',
-    title: 'Nerede Koptun',
-    subtitle: 'Çözüm adımlarından hangisinde aklının karıştığını seç, tam o noktayı onar.',
-    icon: <Activity size={17} />
-  },
-  {
-    mode: 'otopsi',
-    title: 'Düşünce Otopsisi',
-    subtitle: 'Düşünme sürecini yaz; bilişsel tetikleyici ve karşı örnek raporu çıkarılsın.',
-    icon: <Cpu size={17} />
-  }
-];
+import { AccentTag, AiDisclaimerStrip } from '../components/KokizChrome';
+import { GuestTrialInlineBanner } from '../components/LegalSecurity';
+import { LAB_MODE_META, LabMode, trialFeatureForLabMode } from '../types/kokiz';
 
 export const LabPage: React.FC = () => {
   const {
@@ -36,6 +23,7 @@ export const LabPage: React.FC = () => {
     labScenarioLoading,
     labScenarioError,
     generateCustomLabScenario,
+    loadSampleLabScenario,
     clearLabScenario,
     selectedRuptureStep,
     setSelectedRuptureStep,
@@ -46,213 +34,482 @@ export const LabPage: React.FC = () => {
     labAiResult,
     runLabAnalysis,
     labSessions,
+    subjects,
+    prefs,
+    setKvkkConsent,
     hasUsedGuestTrial,
-    isSignedIn
+    openAuthSheet
   } = useKokiz();
 
-  const activeScenario = labScenario ?? {
-    id: DEMO_QUESTIONS[0].id,
-    subject: DEMO_QUESTIONS[0].subject,
-    topic: DEMO_QUESTIONS[0].topic,
-    question: DEMO_QUESTIONS[0].question,
-    solutionSteps: DEMO_QUESTIONS[0].solutionSteps,
-    rootHint: DEMO_QUESTIONS[0].rootHint,
-    learningOutcome: DEMO_QUESTIONS[0].learningOutcome,
-    isAiGenerated: false
-  };
+  const quickTopics = useMemo(() => {
+    const fromSubjects = subjects.map((s) => s.name);
+    const merged = [
+      ...fromSubjects,
+      'Türev Ekstremum',
+      'Newton Kuvvetleri',
+      'Kimyasal Denge',
+      'Elektrik Akımı',
+      'Limit ve Süreklilik'
+    ];
+    const seen = new Set<string>();
+    return merged
+      .filter((t) => {
+        const k = t.toLowerCase();
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .slice(0, 7);
+  }, [subjects]);
 
-  const scenarioTrialUsed = hasUsedGuestTrial('lab_senaryo');
-  const analysisTrialUsed = hasUsedGuestTrial(trialFeatureForLabMode(labMode));
+  const modePills: {
+    mode: LabMode;
+    icon: React.ReactNode;
+    accent: string;
+    container: string;
+  }[] = [
+    {
+      mode: 'ikna',
+      icon: <MessageSquare size={17} />,
+      accent: 'var(--violet-bright)',
+      container: 'var(--violet-container)'
+    },
+    {
+      mode: 'kopma',
+      icon: <GitBranch size={17} />,
+      accent: 'var(--cyan-bright)',
+      container: 'var(--cyan-container)'
+    },
+    {
+      mode: 'otopsi',
+      icon: <FlaskConical size={17} />,
+      accent: 'var(--amber-bright)',
+      container: 'var(--amber-container)'
+    }
+  ];
+
+  const modeInfo = LAB_MODE_META[labMode];
+  const currentLabTrial = trialFeatureForLabMode(labMode);
+
+  const inputLabel =
+    labMode === 'ikna'
+      ? 'Savunmanı yaz (beni kendi cevabına ikna etmeye çalış):'
+      : labMode === 'kopma'
+        ? 'Seçtiğin adımda aklına takılan noktayı ekle (isteğe bağlı):'
+        : 'Yaptığın çözümü veya düştüğün yanlış akıl yürütmeyi yaz:';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <section className="kokiz-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <div>
-            <h1 className="font-display" style={{ fontSize: 24 }}>
-              kökiz Lab
-            </h1>
-            <p style={{ margin: '4px 0 0', fontSize: 14, color: 'var(--ink-secondary)' }}>
-              İstediğin konudan senaryo oluştur ve 3 teşhis aracından biriyle düşünme hatanı incele.
-            </p>
-          </div>
-          {!isSignedIn && (
-            <span className="kokiz-tag" style={{ background: 'var(--cyan-container)', color: 'var(--cyan-bright)' }}>
-              {analysisTrialUsed || scenarioTrialUsed ? 'Misafir Deneme Kotası İzleniyor' : 'Misafir Denemesi Hazır'}
-            </span>
-          )}
-        </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div>
+        <AccentTag
+          text="kökiz Lab • Anonim Bilişsel Analiz"
+          accentColor="var(--cyan-bright)"
+          containerColor="var(--cyan-container)"
+        />
+        <h1
+          className="font-headline"
+          style={{ fontSize: 24, lineHeight: '32px', fontWeight: 700, marginTop: 8, color: 'var(--ink-primary)' }}
+        >
+          Akıl Yürütme Laboratuvarı
+        </h1>
+        <p style={{ fontSize: 14, lineHeight: '21px', color: 'var(--ink-secondary)', marginTop: 4 }}>
+          Üç teşhis aracından birini seç ve çalışmak istediğin konuyu yaz; Gemini senaryoyu tam olarak senin seçtiğin
+          konuya göre oluştursun.
+        </p>
+      </div>
 
-        <div className="kokiz-grid-3">
-          {LAB_MODES.map((m) => (
+      {/* 3 Lab Mode Pills */}
+      <div className="kokiz-chip-scroll">
+        {modePills.map(({ mode, icon, accent, container }) => {
+          const selected = labMode === mode;
+          return (
             <button
-              key={m.mode}
+              key={mode}
               type="button"
-              onClick={() => setLabMode(m.mode)}
-              className="kokiz-card-muted"
+              onClick={() => setLabMode(mode)}
+              data-testid={`lab_mode_${mode}`}
               style={{
-                textAlign: 'left',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '11px 14px',
+                borderRadius: 16,
+                background: selected ? container : 'var(--surface-card)',
+                border: `${selected ? '1.5px' : '1px'} solid ${selected ? accent : 'var(--surface-outline)'}`,
+                color: selected ? 'var(--ink-primary)' : 'var(--ink-secondary)',
+                fontFamily: 'Nunito, sans-serif',
+                fontSize: 13.5,
+                fontWeight: 600,
+                whiteSpace: 'nowrap',
                 cursor: 'pointer',
-                borderColor: labMode === m.mode ? 'var(--violet)' : 'var(--surface-outline-subtle)',
-                background: labMode === m.mode ? 'var(--violet-container)' : 'var(--bg-secondary)',
-                color: 'var(--ink-primary)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 6
+                flexShrink: 0
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 15 }}>
-                {m.icon}
-                {m.title}
-              </div>
-              <div style={{ fontSize: 12.5, color: 'var(--ink-secondary)', lineHeight: 1.45 }}>{m.subtitle}</div>
+              <span style={{ color: selected ? accent : 'var(--ink-tertiary)', display: 'flex' }}>{icon}</span>
+              <span>{LAB_MODE_META[mode].title}</span>
             </button>
-          ))}
-        </div>
-      </section>
+          );
+        })}
+      </div>
 
+      {/* Main Scenario & Reasoning Card */}
       <section className="kokiz-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <h2 className="font-display" style={{ fontSize: 18 }}>
-          Özel Lab Senaryosu Üret (İsteğe Bağlı)
-        </h2>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-          <input
-            type="text"
-            className="kokiz-input"
-            style={{ flex: 1, minWidth: 240 }}
-            value={labTopicPrompt}
-            onChange={(e) => setLabTopicPrompt(e.target.value)}
-            placeholder="Örn: Eğik atışta tepe noktası hızı, İntegralde değişken değiştirme..."
-          />
+        <div>
+          <h2 className="font-headline" style={{ fontSize: 20, fontWeight: 700, color: 'var(--ink-primary)' }}>
+            {modeInfo.title}
+          </h2>
+          <p style={{ fontSize: 14, lineHeight: '21px', color: 'var(--ink-secondary)', marginTop: 4 }}>
+            {modeInfo.subtitle}
+          </p>
+        </div>
+
+        <hr className="kokiz-divider" />
+
+        <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--violet-bright)' }}>
+          HANGİ KONU VEYA SENARYO ÜZERİNDE ÇALIŞMAK İSTERSİN?
+        </div>
+
+        <textarea
+          className="kokiz-textarea"
+          rows={2}
+          value={labTopicPrompt}
+          onChange={(e) => setLabTopicPrompt(e.target.value)}
+          placeholder="Örn: Yatay atış hareketi, İntegralde alan, Asit-baz dengesi, Paragraf çıkarımı..."
+          data-testid="lab_topic_prompt_input"
+        />
+
+        <div className="kokiz-chip-scroll">
+          {quickTopics.map((topic) => {
+            const selected = labTopicPrompt.toLowerCase() === topic.toLowerCase();
+            return (
+              <button
+                key={topic}
+                type="button"
+                className={`kokiz-chip ${selected ? 'cyan-selected' : ''}`}
+                onClick={() => {
+                  setLabTopicPrompt(topic);
+                  void generateCustomLabScenario(topic);
+                }}
+              >
+                {topic}
+              </button>
+            );
+          })}
+        </div>
+
+        {labScenarioError && (
+          <div style={{ fontSize: 12.5, color: 'var(--danger)' }}>{labScenarioError}</div>
+        )}
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <button
             type="button"
-            className="kokiz-btn kokiz-btn-cyan"
-            disabled={labScenarioLoading}
+            disabled={labScenarioLoading || !labTopicPrompt.trim()}
             onClick={() => void generateCustomLabScenario(labTopicPrompt)}
+            className="kokiz-btn kokiz-btn-cyan"
+            style={{ flex: 1 }}
+            data-testid="lab_generate_scenario_button"
           >
-            <Sparkles size={16} />
-            {labScenarioLoading ? 'Hazırlanıyor...' : 'Senaryo Oluştur'}
+            {labScenarioLoading ? (
+              <>
+                <span className="kokiz-spinner" />
+                <span>Senaryo hazırlanıyor...</span>
+              </>
+            ) : (
+              <>
+                <Sparkles size={17} />
+                <span>Senaryoyu Hazırla</span>
+              </>
+            )}
           </button>
+
           {labScenario && (
-            <button type="button" className="kokiz-btn kokiz-btn-outline" onClick={clearLabScenario}>
-              <RotateCcw size={15} />
-              Varsayılana Dön
+            <button
+              type="button"
+              onClick={clearLabScenario}
+              className="kokiz-btn kokiz-btn-ghost"
+              style={{ color: 'var(--ink-secondary)' }}
+              data-testid="lab_clear_scenario_button"
+            >
+              <RefreshCw size={16} />
+              <span>Değiştir</span>
             </button>
           )}
         </div>
-        {labScenarioError && <div style={{ fontSize: 13, color: 'var(--danger)' }}>{labScenarioError}</div>}
-      </section>
 
-      <section className="kokiz-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-          <span className="kokiz-tag" style={{ background: 'var(--amber-container)', color: 'var(--amber-bright)' }}>
-            {activeScenario.subject} • {activeScenario.topic}
-          </span>
-          <span style={{ fontSize: 12, color: 'var(--ink-tertiary)' }}>
-            {activeScenario.isAiGenerated ? 'Özel Üretilmiş Senaryo' : 'Örnek Teşhis Senaryosu'}
-          </span>
-        </div>
+        {!labScenario && !labScenarioLoading && (
+          <div className="kokiz-surface-inner">
+            <p style={{ fontSize: 14, color: 'var(--ink-secondary)' }}>
+              Konunu yazdığında {modeInfo.title} laboratuvarı burada açılır.
+            </p>
+            <button
+              type="button"
+              onClick={loadSampleLabScenario}
+              className="kokiz-btn kokiz-btn-ghost"
+              style={{ padding: '4px 0', color: 'var(--cyan-bright)', marginTop: 4 }}
+            >
+              Veya hazır Türev örneğiyle hemen dene
+            </button>
+          </div>
+        )}
 
-        <p style={{ margin: 0, fontSize: 16, fontWeight: 600, lineHeight: 1.5 }}>{activeScenario.question}</p>
+        {labScenario && !labScenarioLoading && (
+          <>
+            <hr className="kokiz-divider" />
 
-        {labMode === 'kopma' && activeScenario.solutionSteps.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-secondary)' }}>
-              Tam olarak hangi adımda takıldığını veya şüphelendiğini seç:
+            <div className="kokiz-surface-inner" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                <span className="font-headline" style={{ fontSize: 12, fontWeight: 700, color: 'var(--cyan-bright)' }}>
+                  {labScenario.subject} • {labScenario.topic}
+                </span>
+                <AccentTag
+                  text={labScenario.isAiGenerated ? 'Gemini Uyarlamalı' : 'Senaryo'}
+                  accentColor="var(--violet-bright)"
+                  containerColor="var(--violet-container)"
+                />
+              </div>
+              <p style={{ fontSize: 14, lineHeight: '21px', color: 'var(--ink-primary)' }}>{labScenario.question}</p>
             </div>
-            {activeScenario.solutionSteps.map((step, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => setSelectedRuptureStep(idx)}
+
+            {labMode === 'kopma' && (
+              <div>
+                <div
+                  className="font-headline"
+                  style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--cyan-bright)', marginBottom: 8 }}
+                >
+                  HANGİ ADIMDA AKLIN KARIŞTI?
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {labScenario.solutionSteps.map((stepText, idx) => {
+                    const isSelected = selectedRuptureStep === idx;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setSelectedRuptureStep(idx)}
+                        data-testid={`lab_step_${idx}`}
+                        style={{
+                          width: '100%',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 10,
+                          padding: 12,
+                          borderRadius: 12,
+                          border: `1px solid ${isSelected ? 'var(--cyan)' : 'var(--surface-outline-subtle)'}`,
+                          background: isSelected
+                            ? 'color-mix(in srgb, var(--cyan-container) 70%, transparent)'
+                            : 'var(--bg-secondary)',
+                          color: isSelected ? 'var(--ink-primary)' : 'var(--ink-secondary)',
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                          fontSize: 13
+                        }}
+                      >
+                        <CheckCircle2
+                          size={18}
+                          style={{ color: isSelected ? 'var(--cyan-bright)' : 'var(--surface-outline)', flexShrink: 0 }}
+                        />
+                        <span>{stepText}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-primary)', marginBottom: 8 }}>
+                {inputLabel}
+              </div>
+              <textarea
+                className="kokiz-textarea"
+                rows={4}
+                value={labStudentInput}
+                onChange={(e) => setLabStudentInput(e.target.value)}
+                placeholder={modeInfo.inputPlaceholder}
+                data-testid="lab_reasoning_input"
+              />
+            </div>
+
+            {!prefs.kvkkConsent && (
+              <div
                 style={{
-                  textAlign: 'left',
-                  padding: '11px 14px',
+                  padding: 12,
                   borderRadius: 12,
-                  border: `1.5px solid ${selectedRuptureStep === idx ? 'var(--violet)' : 'var(--surface-outline-subtle)'}`,
-                  background: selectedRuptureStep === idx ? 'var(--violet-container)' : 'var(--bg-base)',
-                  color: 'var(--ink-primary)',
-                  cursor: 'pointer',
-                  fontSize: 13.5
+                  background: 'var(--amber-container)',
+                  border: '1px solid color-mix(in srgb, var(--amber) 50%, transparent)'
                 }}
               >
-                {step}
-              </button>
-            ))}
-          </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Lock size={17} style={{ color: 'var(--amber-bright)' }} />
+                  <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--amber-bright)' }}>
+                    KVKK Anonim Yapay Zekâ Onayı Kapalı
+                  </span>
+                </div>
+                <p style={{ fontSize: 12.5, color: 'var(--ink-secondary)', marginTop: 6 }}>
+                  kökiz Lab analizini çalıştırmak için anonim işleme onayını açabilirsin. İsim veya e-posta gönderilmez.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setKvkkConsent(true)}
+                  className="kokiz-btn kokiz-btn-outline kokiz-btn-sm"
+                  style={{ marginTop: 8, borderColor: 'var(--amber-bright)', color: 'var(--amber-bright)' }}
+                  data-testid="lab_enable_kvkk_button"
+                >
+                  Onayı Aç
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={labAiLoading || !prefs.kvkkConsent}
+              onClick={() => void runLabAnalysis()}
+              className="kokiz-btn kokiz-btn-primary kokiz-btn-lg"
+              style={{ width: '100%' }}
+              data-testid="lab_run_analysis_button"
+            >
+              {labAiLoading ? (
+                <>
+                  <span className="kokiz-spinner" />
+                  <span>Bilişsel analiz yürütülüyor...</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles size={18} />
+                  <span>{modeInfo.title} Analizini Başlat</span>
+                </>
+              )}
+            </button>
+
+            {hasUsedGuestTrial(currentLabTrial) && (
+              <GuestTrialInlineBanner
+                featureName={modeInfo.title}
+                onSignUpClick={() => openAuthSheet('register')}
+              />
+            )}
+          </>
         )}
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <label htmlFor="lab_student_input" style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-secondary)' }}>
-            {labMode === 'ikna'
-              ? 'Savunduğun fikri veya cevabı yaz:'
-              : labMode === 'kopma'
-                ? 'Seçtiğin adımda kafanı karıştıran şeyi anlat:'
-                : 'Soruyu çözerken izlediğin düşünce adımlarını yaz:'}
-          </label>
-          <textarea
-            id="lab_student_input"
-            rows={4}
-            className="kokiz-textarea"
-            value={labStudentInput}
-            onChange={(e) => setLabStudentInput(e.target.value)}
-            placeholder="Düşünme şeklini birkaç cümleyle yaz (ad-soyad yazma)..."
-          />
-        </div>
-
-        {labAiError && <div style={{ color: 'var(--danger)', fontSize: 13 }}>{labAiError}</div>}
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <button
-            type="button"
-            className="kokiz-btn kokiz-btn-primary"
-            disabled={labAiLoading}
-            onClick={() => void runLabAnalysis()}
-          >
-            <FlaskConical size={16} />
-            {labAiLoading ? 'Lab Analizi Yapılıyor...' : 'Teşhisi Çalıştır'}
-          </button>
-        </div>
-
-        {labAiResult && (
-          <div className="kokiz-card-muted" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <span className="kokiz-tag" style={{ background: 'var(--danger-container)', color: 'var(--danger)', alignSelf: 'flex-start' }}>
-              TEŞHİS: {labAiResult.misconceptionName}
-            </span>
-            <p style={{ margin: 0, fontSize: 14, color: 'var(--ink-primary)' }}>
-              <strong>Bilişsel Tetikleyici:</strong> {labAiResult.cognitiveTrigger}
-            </p>
-            <p style={{ margin: 0, fontSize: 14, color: 'var(--ink-secondary)' }}>
-              <strong>Karşı Örnek:</strong> {labAiResult.counterExample}
-            </p>
-            <div>
-              <strong style={{ fontSize: 13 }}>Onarım Adımları:</strong>
-              <ol style={{ margin: '6px 0 0', paddingLeft: 20, fontSize: 13.5, color: 'var(--ink-secondary)', lineHeight: 1.55 }}>
-                {labAiResult.repairSteps.map((s, idx) => (
-                  <li key={idx}>{s}</li>
-                ))}
-              </ol>
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--ink-tertiary)' }}>{labAiResult.confidenceNote}</div>
-          </div>
-        )}
-        <AiDisclaimerStrip />
       </section>
 
-      {labSessions.length > 0 && (
-        <section className="kokiz-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <h2 className="font-display" style={{ fontSize: 18 }}>
-            Son Lab Oturumların ({labSessions.length})
+      {labAiError && (
+        <section
+          className="kokiz-card"
+          style={{ borderColor: 'color-mix(in srgb, var(--danger) 60%, transparent)' }}
+        >
+          <h3 className="font-headline" style={{ fontSize: 16, fontWeight: 700, color: 'var(--danger)' }}>
+            Analiz Başlatılamadı
+          </h3>
+          <p style={{ fontSize: 14, color: 'var(--ink-secondary)', marginTop: 6 }}>{labAiError}</p>
+        </section>
+      )}
+
+      {labAiResult && (
+        <section
+          className="kokiz-card"
+          style={{
+            borderColor: 'color-mix(in srgb, var(--cyan) 55%, transparent)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 12
+          }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {labAiResult.isLocalFallback && (
+              <AccentTag
+                text="YEREL GÜVENLİ YEDEK"
+                accentColor="var(--amber-bright)"
+                containerColor="var(--amber-container)"
+              />
+            )}
+            <AccentTag
+              text={`TEŞHİS RAPORU • ${modeInfo.title.toUpperCase()}`}
+              accentColor="var(--cyan-bright)"
+              containerColor="var(--cyan-container)"
+            />
+          </div>
+
+          <h2 className="font-headline" style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink-primary)' }}>
+            {labAiResult.misconceptionName}
           </h2>
-          {labSessions.slice(0, 6).map((sess) => (
-            <div key={sess.id} className="kokiz-card-muted" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13 }}>
-                <strong>{sess.misconceptionName}</strong>
-                <span className="kokiz-tag" style={{ background: 'var(--violet-container)', color: 'var(--violet-bright)' }}>
-                  {sess.topic}
+
+          <div>
+            <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--violet-bright)' }}>
+              BİLİŞSEL TETİKLEYİCİ
+            </div>
+            <p style={{ fontSize: 14, lineHeight: '21px', color: 'var(--ink-secondary)', marginTop: 4 }}>
+              {labAiResult.cognitiveTrigger}
+            </p>
+          </div>
+
+          <div>
+            <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--amber-bright)' }}>
+              KARŞI ÖRNEK
+            </div>
+            <p style={{ fontSize: 14, lineHeight: '21px', color: 'var(--ink-primary)', marginTop: 4 }}>
+              {labAiResult.counterExample}
+            </p>
+          </div>
+
+          <div>
+            <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--cyan-bright)' }}>
+              ONARIM PROTOKOLÜ
+            </div>
+            <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {labAiResult.repairSteps.map((step, idx) => (
+                <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--violet-bright)' }}>{idx + 1}.</span>
+                  <span style={{ fontSize: 13, lineHeight: '19px', color: 'var(--ink-secondary)', flex: 1 }}>
+                    {step}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div
+            className="kokiz-surface-inner"
+            style={{ borderRadius: 10, padding: 10, fontSize: 12.5, color: 'var(--ink-secondary)' }}
+          >
+            {labAiResult.confidenceNote}
+          </div>
+
+          <AiDisclaimerStrip />
+        </section>
+      )}
+
+      {labSessions.length > 0 && (
+        <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-tertiary)' }}>
+            SON LAB OTURUMLARI
+          </div>
+          {labSessions.slice(0, 4).map((session) => (
+            <div
+              key={session.id}
+              className="kokiz-card"
+              style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 4 }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span
+                  style={{
+                    fontSize: 14,
+                    fontWeight: 700,
+                    color: 'var(--ink-primary)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    flex: 1
+                  }}
+                >
+                  {session.misconceptionName}
                 </span>
+                <AccentTag
+                  text={LAB_MODE_META[session.mode]?.title ?? session.mode}
+                  accentColor="var(--violet-bright)"
+                  containerColor="var(--violet-container)"
+                />
               </div>
-              <div style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>{sess.summary}</div>
+              <p style={{ fontSize: 12.5, lineHeight: '18px', color: 'var(--ink-secondary)' }}>{session.summary}</p>
             </div>
           ))}
         </section>

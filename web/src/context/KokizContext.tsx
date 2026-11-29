@@ -3,6 +3,8 @@ import { User } from 'firebase/auth';
 import {
   AiDiagnosisResult,
   AkisSubMode,
+  AuthSheetTab,
+  CHAT_ROLE_META,
   ChatMessage,
   ChatRoleKey,
   Dynamic3DSceneSpec,
@@ -15,6 +17,8 @@ import {
   LabMode,
   LabSessionDoc,
   LearningPaceMode,
+  LegalDocumentType,
+  LocalMemberProfile,
   MisconceptionGapDoc,
   QuestionCard,
   QuickScanDeficiency,
@@ -22,6 +26,7 @@ import {
   SinaptikLeaderboardEntry,
   SinaptikQuestion,
   StudyProgramItem,
+  SubjectProgressSummary,
   SynapseNode,
   trialFeatureForLabMode,
   UserSubject
@@ -40,6 +45,7 @@ import {
   addCloudLabSession,
   deleteCloudGap,
   ensureCloudUserProfile,
+  isFirebaseWebConfigured,
   observeCloudGaps,
   observeCloudLabSessions,
   observeCloudProfile,
@@ -58,7 +64,15 @@ import {
   generateSinaptikQuestionAi
 } from '../services/ai';
 import { kokizAudio } from '../services/audio';
-import { anonymizeForAi } from '../services/security';
+import {
+  anonymizeForAi,
+  hashPasswordPbkdf2,
+  isValidEmail,
+  isValidPassword,
+  maskEmail,
+  sanitizeFreeText,
+  verifyPasswordPbkdf2
+} from '../services/security';
 
 interface ScopedLocalStore {
   subjects: UserSubject[];
@@ -74,23 +88,38 @@ interface ScopedLocalStore {
   learningPace: LearningPaceMode;
 }
 
-const PREFS_KEY = 'kokiz_web_prefs_v1';
+const PREFS_KEY = 'kokiz_web_prefs_v2';
+const LOCAL_CRED_KEY = 'kokiz_local_member_credential_v1';
+const LOCAL_SESSION_KEY = 'kokiz_local_session_active_v1';
+const REMEMBER_ME_KEY = 'kokiz_remember_me_v1';
+
+interface StoredLocalCredential {
+  profile: LocalMemberProfile;
+  saltB64: string;
+  hashB64: string;
+}
 
 interface GlobalPrefs {
   themeMode: KokizThemeMode;
   kvkkConsent: boolean;
+  analyticsCookiesEnabled: boolean;
   soundEnabled: boolean;
   ttsEnabled: boolean;
   vibrationEnabled: boolean;
+  notificationsEnabled: boolean;
+  reminderTime: string;
   guestUsedFeatures: GuestTrialFeatureKey[];
 }
 
 const DEFAULT_PREFS: GlobalPrefs = {
-  themeMode: 'warm_linen',
+  themeMode: 'pure_black',
   kvkkConsent: true,
+  analyticsCookiesEnabled: false,
   soundEnabled: true,
   ttsEnabled: true,
   vibrationEnabled: true,
+  notificationsEnabled: false,
+  reminderTime: '20:00',
   guestUsedFeatures: []
 };
 
@@ -104,13 +133,67 @@ function readPrefs(): GlobalPrefs {
   }
 }
 
-function scopeKey(uid: string | null): string {
-  return `kokiz_web_scope_${uid ? `cloud_${uid}` : 'guest'}`;
+function readRememberMePref(): boolean {
+  try {
+    const raw = localStorage.getItem(REMEMBER_ME_KEY);
+    if (raw === null) return true;
+    return raw === '1';
+  } catch {
+    return true;
+  }
 }
 
-function readScopedStore(uid: string | null): ScopedLocalStore {
+function readStoredCredential(): StoredLocalCredential | null {
   try {
-    const raw = localStorage.getItem(scopeKey(uid));
+    const raw = localStorage.getItem(LOCAL_CRED_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as StoredLocalCredential;
+  } catch {
+    return null;
+  }
+}
+
+function readActiveLocalMember(): LocalMemberProfile | null {
+  try {
+    const persistent = localStorage.getItem(LOCAL_SESSION_KEY) === '1';
+    const sessionOnly = sessionStorage.getItem(LOCAL_SESSION_KEY) === '1';
+    if (!persistent && !sessionOnly) return null;
+    const cred = readStoredCredential();
+    return cred?.profile ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function persistLocalSessionFlag(active: boolean, rememberMe: boolean) {
+  try {
+    localStorage.setItem(REMEMBER_ME_KEY, rememberMe ? '1' : '0');
+    if (!active) {
+      localStorage.removeItem(LOCAL_SESSION_KEY);
+      sessionStorage.removeItem(LOCAL_SESSION_KEY);
+      return;
+    }
+    if (rememberMe) {
+      localStorage.setItem(LOCAL_SESSION_KEY, '1');
+      sessionStorage.removeItem(LOCAL_SESSION_KEY);
+    } else {
+      sessionStorage.setItem(LOCAL_SESSION_KEY, '1');
+      localStorage.removeItem(LOCAL_SESSION_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function scopeKey(uid: string | null, localEmail: string | null): string {
+  if (uid) return `kokiz_web_scope_cloud_${uid}`;
+  if (localEmail) return `kokiz_web_scope_member_${localEmail.toLowerCase()}`;
+  return 'kokiz_web_scope_guest';
+}
+
+function readScopedStore(uid: string | null, localEmail: string | null): ScopedLocalStore {
+  try {
+    const raw = localStorage.getItem(scopeKey(uid, localEmail));
     if (raw) {
       return JSON.parse(raw) as ScopedLocalStore;
     }
@@ -132,9 +215,9 @@ function readScopedStore(uid: string | null): ScopedLocalStore {
   };
 }
 
-function saveScopedStore(uid: string | null, store: ScopedLocalStore) {
+function saveScopedStore(uid: string | null, localEmail: string | null, store: ScopedLocalStore) {
   try {
-    localStorage.setItem(scopeKey(uid), JSON.stringify(store));
+    localStorage.setItem(scopeKey(uid, localEmail), JSON.stringify(store));
   } catch {
     // Ignore quota errors
   }
@@ -174,6 +257,7 @@ export interface QuickScanState {
 export interface SinaptikRunState {
   active: boolean;
   finished: boolean;
+  paused: boolean;
   educationLevel: EducationLevel;
   selectedAreas: string[];
   lives: number;
@@ -189,27 +273,80 @@ export interface SinaptikRunState {
   lastMisconceptionHint: string | null;
   loadingQuestion: boolean;
   nodes: SynapseNode[];
+  caughtMisconceptions: string[];
+}
+
+export interface AuthSheetState {
+  open: boolean;
+  tab: AuthSheetTab;
+  loading: boolean;
+  error: string | null;
 }
 
 interface KokizContextValue {
+  hasPassedLaunchWelcome: boolean;
+  finishLaunchWelcome: (targetDest?: KokizDestination) => void;
+  resetToWelcome: () => void;
+
   destination: KokizDestination;
   navigate: (dest: KokizDestination) => void;
+
   cloudUser: User | null;
+  localMember: LocalMemberProfile | null;
   isSignedIn: boolean;
+  isCloudSynced: boolean;
+  firebaseConfigured: boolean;
   authLoading: boolean;
+  memberBadgeLabel: string;
+  memberInitials: string;
+  rememberMe: boolean;
+  setRememberMe: (val: boolean) => void;
+
+  authSheet: AuthSheetState;
+  openAuthSheet: (tab?: AuthSheetTab) => void;
+  closeAuthSheet: () => void;
+  clearAuthError: () => void;
+  registerLocalMember: (params: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    password: string;
+    ageRaw: string;
+    schoolName: string;
+    educationLevel: EducationLevel;
+    kvkkAccepted: boolean;
+    universityDepartment: string;
+  }) => Promise<void>;
+  loginLocalMember: (email: string, password: string, remember?: boolean) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
+  signOutUser: () => Promise<void>;
+  updateProfileDetails: (ageRaw: string, schoolName: string, level: EducationLevel, department: string) => void;
+  updateAvatarDataUrl: (dataUrl: string | null) => void;
+
+  activeLegalDoc: LegalDocumentType | null;
+  openLegalDoc: (doc: LegalDocumentType) => void;
+  closeLegalDoc: () => void;
+
   statusBanner: string | null;
+  showBanner: (msg: string) => void;
   clearStatusBanner: () => void;
+
   prefs: GlobalPrefs;
   setThemeMode: (mode: KokizThemeMode) => void;
+  toggleThemeMode: () => void;
   setKvkkConsent: (enabled: boolean) => void;
+  setAnalyticsCookiesEnabled: (enabled: boolean) => void;
   setSoundEnabled: (enabled: boolean) => void;
   setTtsEnabled: (enabled: boolean) => void;
   setVibrationEnabled: (enabled: boolean) => void;
+  setNotificationsEnabled: (enabled: boolean) => void;
+  setReminderTime: (time: string) => void;
+  sendReminderPreview: () => void;
+  resetGuestDemo: () => void;
+
   hasUsedGuestTrial: (feature: GuestTrialFeatureKey) => boolean;
   activeGuestLimitPrompt: GuestTrialFeatureKey | null;
   dismissGuestLimitPrompt: () => void;
-  signInWithGoogle: () => Promise<void>;
-  signOutUser: () => Promise<void>;
 
   // Scoped user state
   educationLevel: EducationLevel;
@@ -219,22 +356,48 @@ interface KokizContextValue {
   subjects: UserSubject[];
   adjustSubjectHours: (subjectId: string, deltaHours: number) => void;
   resetSubjectHours: (subjectId: string) => void;
-  addSubject: (name: string, targetHours: number) => void;
+  addSubjectValidated: (name: string, studyRaw: string, targetRaw: string) => string | null;
+  editSubjectValidated: (
+    subjectId: string,
+    name: string,
+    studyRaw: string,
+    targetRaw: string,
+    colorIndex: number
+  ) => string | null;
+  deleteSubject: (subjectId: string) => void;
+
   programItems: StudyProgramItem[];
-  addProgramItem: (item: Omit<StudyProgramItem, 'id' | 'isCompleted'>) => void;
+  saveProgramItem: (
+    existingId: string | null,
+    dayLabel: string,
+    timeSlot: string,
+    subject: string,
+    topic: string,
+    goalNote: string
+  ) => void;
+  generateAiProgram: () => void;
   toggleProgramItem: (id: string) => void;
   deleteProgramItem: (id: string) => void;
+
   gaps: MisconceptionGapDoc[];
   gapNotes: Record<string, string>;
   saveGapNote: (gapId: string, note: string) => void;
   updateGapStatus: (gapId: string, status: GapStatus) => void;
   removeGap: (gapId: string) => void;
+  resolveSubjectForGap: (gap: MisconceptionGapDoc) => string;
+  selectedEksiklerimSubject: string | null;
+  setSelectedEksiklerimSubject: (subj: string | null) => void;
+  selectedGapFilter: GapStatus | null;
+  setSelectedGapFilter: (status: GapStatus | null) => void;
+
   learningPace: LearningPaceMode;
   setLearningPace: (pace: LearningPaceMode) => void;
   labSessions: LabSessionDoc[];
   bookmarkedTopicIds: string[];
   toggleBookmark: (topicId: string) => void;
+  completedQuestionIds: string[];
   duelBestScore: number;
+  subjectSummaries: SubjectProgressSummary[];
 
   // Akış & Hızlı Tarama
   akisSubMode: AkisSubMode;
@@ -265,6 +428,7 @@ interface KokizContextValue {
   labScenarioLoading: boolean;
   labScenarioError: string | null;
   generateCustomLabScenario: (topic: string) => Promise<void>;
+  loadSampleLabScenario: () => void;
   clearLabScenario: () => void;
   selectedRuptureStep: number;
   setSelectedRuptureStep: (idx: number) => void;
@@ -275,6 +439,7 @@ interface KokizContextValue {
   labAiResult: AiDiagnosisResult | null;
   runLabAnalysis: () => Promise<void>;
   openGapInLab: (gap: MisconceptionGapDoc) => void;
+  openQuestionInLab: (q: QuestionCard) => void;
 
   // 3D Lab
   scene3DPrompt: string;
@@ -291,6 +456,7 @@ interface KokizContextValue {
   startSinaptikRun: (level: EducationLevel, areas: string[]) => Promise<void>;
   submitSinaptikOption: (idx: number) => void;
   nextSinaptikQuestion: () => Promise<void>;
+  setSinaptikPaused: (paused: boolean) => void;
   resetSinaptikRun: () => void;
   getSinaptikLeaderboard: (level: EducationLevel, subject: string) => SinaptikLeaderboardEntry[];
 
@@ -300,6 +466,8 @@ interface KokizContextValue {
   chatMessages: ChatMessage[];
   chatLoading: boolean;
   sendChatMessage: (prompt: string) => Promise<void>;
+  retryChatMessage: (messageId: string) => Promise<void>;
+  saveMessageToProgram: (msg: ChatMessage) => void;
   clearChatHistory: () => void;
 }
 
@@ -339,6 +507,7 @@ const INITIAL_QUICK_SCAN: QuickScanState = {
 const INITIAL_SINAPTIK: SinaptikRunState = {
   active: false,
   finished: false,
+  paused: false,
   educationLevel: 'lise',
   selectedAreas: ['Matematik', 'Fizik', 'İngilizce'],
   lives: 3,
@@ -353,22 +522,39 @@ const INITIAL_SINAPTIK: SinaptikRunState = {
   lastOutcomeMessage: null,
   lastMisconceptionHint: null,
   loadingQuestion: false,
-  nodes: []
+  nodes: [],
+  caughtMisconceptions: []
 };
 
 export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [hasPassedLaunchWelcome, setHasPassedLaunchWelcome] = useState(false);
   const [destination, setDestination] = useState<KokizDestination>('ana_menu');
   const [cloudUser, setCloudUser] = useState<User | null>(null);
+  const [localMember, setLocalMember] = useState<LocalMemberProfile | null>(() => readActiveLocalMember());
+  const [rememberMe, setRememberMeState] = useState<boolean>(() => readRememberMePref());
   const [authLoading, setAuthLoading] = useState(true);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<GlobalPrefs>(() => readPrefs());
   const [activeGuestLimitPrompt, setActiveGuestLimitPrompt] = useState<GuestTrialFeatureKey | null>(null);
+  const [activeLegalDoc, setActiveLegalDoc] = useState<LegalDocumentType | null>(null);
+
+  const [authSheet, setAuthSheet] = useState<AuthSheetState>({
+    open: false,
+    tab: 'register',
+    loading: false,
+    error: null
+  });
 
   const uid = cloudUser?.uid ?? null;
-  const isSignedIn = Boolean(uid);
+  const localEmail = localMember?.email ?? null;
+  const isSignedIn = Boolean(uid || localMember);
+  const isCloudSynced = Boolean(uid);
 
-  const [scoped, setScoped] = useState<ScopedLocalStore>(() => readScopedStore(null));
+  const [scoped, setScoped] = useState<ScopedLocalStore>(() => readScopedStore(uid, localEmail));
   const [duelBestScore, setDuelBestScore] = useState(0);
+
+  const [selectedEksiklerimSubject, setSelectedEksiklerimSubject] = useState<string | null>(null);
+  const [selectedGapFilter, setSelectedGapFilter] = useState<GapStatus | null>(null);
 
   // Module states
   const [akisSubMode, setAkisSubMode] = useState<AkisSubMode>('continuous');
@@ -415,10 +601,22 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [prefs]);
 
+  // Reload scoped data when scope changes
+  useEffect(() => {
+    setScoped(readScopedStore(uid, localEmail));
+  }, [uid, localEmail]);
+
   // Persist scoped store changes
   useEffect(() => {
-    saveScopedStore(uid, scoped);
-  }, [uid, scoped]);
+    saveScopedStore(uid, localEmail, scoped);
+  }, [uid, localEmail, scoped]);
+
+  // Auto-dismiss status banner after 5s
+  useEffect(() => {
+    if (!statusBanner) return;
+    const t = window.setTimeout(() => setStatusBanner(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [statusBanner]);
 
   // Firebase Auth & Firestore real-time sync
   useEffect(() => {
@@ -432,9 +630,6 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       unsubLab();
       setCloudUser(user);
       setAuthLoading(false);
-
-      const nextScoped = readScopedStore(user?.uid ?? null);
-      setScoped(nextScoped);
 
       if (!user) {
         setDuelBestScore(0);
@@ -487,20 +682,27 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   }, []);
 
-  // Sinaptik 30-second countdown timer when active & unanswered
+  // Sinaptik 30-second countdown timer when active, unpaused, & unanswered
   useEffect(() => {
-    if (!sinaptikRun.active || sinaptikRun.finished || sinaptikRun.answerSubmitted || sinaptikRun.loadingQuestion) {
+    if (
+      !sinaptikRun.active ||
+      sinaptikRun.finished ||
+      sinaptikRun.paused ||
+      sinaptikRun.answerSubmitted ||
+      sinaptikRun.loadingQuestion
+    ) {
       return;
     }
     if (destination !== 'fetih') return;
 
     const timer = window.setInterval(() => {
       setSinaptikRun((prev) => {
-        if (!prev.active || prev.finished || prev.answerSubmitted || prev.loadingQuestion) return prev;
+        if (!prev.active || prev.finished || prev.paused || prev.answerSubmitted || prev.loadingQuestion) {
+          return prev;
+        }
         if (prev.secondsRemaining > 1) {
           return { ...prev, secondsRemaining: prev.secondsRemaining - 1 };
         }
-        // Timeout! Damage synapse + -1 life + sound/vibration
         kokizAudio.playWrong(prefs.soundEnabled, prefs.vibrationEnabled);
         const q = prev.currentQuestion;
         const nextLives = Math.max(0, prev.lives - 1);
@@ -514,6 +716,10 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           isDamaged: true,
           questionNumber: nextAnswered
         };
+        const updatedCaught =
+          q?.misconceptionName && !prev.caughtMisconceptions.includes(q.misconceptionName)
+            ? [...prev.caughtMisconceptions, q.misconceptionName]
+            : prev.caughtMisconceptions;
         return {
           ...prev,
           lives: nextLives,
@@ -524,7 +730,8 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           active: nextLives > 0,
           lastOutcomeMessage: 'Süre doldu (30 sn). Sinaptik bağlantı hasar aldı (-1 can).',
           lastMisconceptionHint: q?.rootHint ?? null,
-          nodes: [...prev.nodes, damagedNode]
+          nodes: [...prev.nodes, damagedNode],
+          caughtMisconceptions: updatedCaught
         };
       });
     }, 1000);
@@ -533,6 +740,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [
     sinaptikRun.active,
     sinaptikRun.finished,
+    sinaptikRun.paused,
     sinaptikRun.answerSubmitted,
     sinaptikRun.loadingQuestion,
     destination,
@@ -543,6 +751,17 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const navigate = useCallback((dest: KokizDestination) => {
     kokizAudio.stopSpeaking();
     setDestination(dest);
+  }, []);
+
+  const finishLaunchWelcome = useCallback((targetDest: KokizDestination = 'ana_menu') => {
+    setHasPassedLaunchWelcome(true);
+    setDestination(targetDest);
+  }, []);
+
+  const resetToWelcome = useCallback(() => {
+    kokizAudio.stopSpeaking();
+    setHasPassedLaunchWelcome(false);
+    setDestination('ana_menu');
   }, []);
 
   const hasUsedGuestTrial = useCallback(
@@ -586,7 +805,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         name: cleanName.slice(0, 32),
         studyHours: Number(deltaHours.toFixed(2)),
         targetHours: 4,
-        colorIndex: prev.subjects.length % 5
+        colorIndex: prev.subjects.length % 6
       };
       return { ...prev, subjects: [...prev.subjects, added] };
     });
@@ -622,7 +841,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       } else {
         const localGap: MisconceptionGapDoc = {
           id: `local_gap_${crypto.randomUUID()}`,
-          userId: 'guest',
+          userId: localMember ? 'local_member' : 'guest',
           questionId: params.questionId,
           topic: params.topic,
           misconceptionName: params.misconceptionName,
@@ -636,29 +855,259 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         };
         setScoped((prev) => ({
           ...prev,
-          gaps: [localGap, ...prev.gaps.filter((g) => !(g.topic === params.topic && g.misconceptionName === params.misconceptionName))]
+          gaps: [
+            localGap,
+            ...prev.gaps.filter(
+              (g) => !(g.topic === params.topic && g.misconceptionName === params.misconceptionName)
+            )
+          ]
         }));
       }
     },
-    [uid]
+    [uid, localMember]
   );
 
-  // --- Auth & Preferences ---
+  // --- Auth & Local Member ---
+
+  const setRememberMe = useCallback((val: boolean) => {
+    setRememberMeState(val);
+    if (localMember) {
+      persistLocalSessionFlag(true, val);
+    } else {
+      try {
+        localStorage.setItem(REMEMBER_ME_KEY, val ? '1' : '0');
+      } catch {
+        // Ignore
+      }
+    }
+  }, [localMember]);
+
+  const openAuthSheet = useCallback((tab: AuthSheetTab = 'register') => {
+    setAuthSheet({ open: true, tab, loading: false, error: null });
+  }, []);
+
+  const closeAuthSheet = useCallback(() => {
+    setAuthSheet((prev) => ({ ...prev, open: false, error: null, loading: false }));
+  }, []);
+
+  const clearAuthError = useCallback(() => {
+    setAuthSheet((prev) => (prev.error ? { ...prev, error: null } : prev));
+  }, []);
+
+  const registerLocalMember = useCallback(
+    async (params: {
+      firstName: string;
+      lastName: string;
+      email: string;
+      password: string;
+      ageRaw: string;
+      schoolName: string;
+      educationLevel: EducationLevel;
+      kvkkAccepted: boolean;
+      universityDepartment: string;
+    }) => {
+      const fName = sanitizeFreeText(params.firstName, 40);
+      const lName = sanitizeFreeText(params.lastName, 40);
+      const email = params.email.trim().toLowerCase();
+      const school = sanitizeFreeText(params.schoolName, 80);
+      const dept = sanitizeFreeText(params.universityDepartment, 80);
+      const age = Number.parseInt(params.ageRaw, 10);
+
+      if (fName.length < 2) {
+        setAuthSheet((p) => ({ ...p, error: 'Lütfen en az 2 karakterlik geçerli bir ad gir.' }));
+        return;
+      }
+      if (lName.length < 2) {
+        setAuthSheet((p) => ({ ...p, error: 'Lütfen en az 2 karakterlik geçerli bir soyad gir.' }));
+        return;
+      }
+      if (!Number.isFinite(age) || age < 7 || age > 99) {
+        setAuthSheet((p) => ({ ...p, error: 'Lütfen 7 ile 99 arasında geçerli bir yaş gir.' }));
+        return;
+      }
+      if (school.length < 2) {
+        setAuthSheet((p) => ({ ...p, error: 'Lütfen okul adını gir.' }));
+        return;
+      }
+      if (!isValidEmail(email)) {
+        setAuthSheet((p) => ({ ...p, error: 'Geçerli bir e-posta adresi girmelisin.' }));
+        return;
+      }
+      if (!isValidPassword(params.password)) {
+        setAuthSheet((p) => ({
+          ...p,
+          error: 'Şifren en az 8 karakter olmalı, en az 1 harf ve 1 rakam içermelidir.'
+        }));
+        return;
+      }
+      if (!params.kvkkAccepted) {
+        setAuthSheet((p) => ({
+          ...p,
+          error: 'Ücretsiz hesap oluşturmak için KVKK Aydınlatma Metni ve Açık Rıza onayını işaretlemelisin.'
+        }));
+        return;
+      }
+
+      setAuthSheet((p) => ({ ...p, loading: true, error: null }));
+      const { saltB64, hashB64 } = await hashPasswordPbkdf2(params.password);
+      const profile: LocalMemberProfile = {
+        firstName: fName,
+        lastName: lName,
+        email,
+        maskedEmail: maskEmail(email),
+        age,
+        schoolName: school,
+        educationLevel: params.educationLevel,
+        avatarUri: null,
+        kvkkAccepted: true,
+        registeredAtMillis: Date.now()
+      };
+
+      const stored: StoredLocalCredential = { profile, saltB64, hashB64 };
+      try {
+        localStorage.setItem(LOCAL_CRED_KEY, JSON.stringify(stored));
+      } catch {
+        // Ignore
+      }
+      persistLocalSessionFlag(true, rememberMe);
+
+      // Copy current guest study data into member scope if member scope doesn't exist yet
+      const memberScopeKey = scopeKey(null, email);
+      if (!localStorage.getItem(memberScopeKey)) {
+        saveScopedStore(null, email, {
+          ...scoped,
+          educationLevel: params.educationLevel,
+          universityDepartment: dept || scoped.universityDepartment
+        });
+      }
+
+      setLocalMember(profile);
+      setPrefs((p) => ({ ...p, kvkkConsent: true }));
+      setActiveGuestLimitPrompt(null);
+      setAuthSheet({ open: false, tab: 'register', loading: false, error: null });
+      setStatusBanner(`Hoş geldiniz ${profile.firstName}! Ücretsiz bireysel üyeliğin oluşturuldu.`);
+    },
+    [rememberMe, scoped]
+  );
+
+  const loginLocalMember = useCallback(
+    async (rawEmail: string, password: string, remember?: boolean) => {
+      const email = rawEmail.trim().toLowerCase();
+      if (!isValidEmail(email)) {
+        setAuthSheet((p) => ({ ...p, error: 'Lütfen geçerli bir e-posta adresi gir.' }));
+        return;
+      }
+      if (!password) {
+        setAuthSheet((p) => ({ ...p, error: 'Lütfen şifreni gir.' }));
+        return;
+      }
+      setAuthSheet((p) => ({ ...p, loading: true, error: null }));
+
+      const cred = readStoredCredential();
+      if (!cred || cred.profile.email.toLowerCase() !== email) {
+        setAuthSheet((p) => ({
+          ...p,
+          loading: false,
+          error: 'Bu e-posta ile kayıtlı yerel bir hesap bulunamadı. Ücretsiz Üye Ol sekmesinden oluşturabilirsin.'
+        }));
+        return;
+      }
+
+      const ok = await verifyPasswordPbkdf2(password, cred.saltB64, cred.hashB64);
+      if (!ok) {
+        setAuthSheet((p) => ({ ...p, loading: false, error: 'E-posta veya şifre hatalı.' }));
+        return;
+      }
+
+      const effectiveRemember = remember ?? rememberMe;
+      setRememberMeState(effectiveRemember);
+      persistLocalSessionFlag(true, effectiveRemember);
+      setLocalMember(cred.profile);
+      setActiveGuestLimitPrompt(null);
+      setAuthSheet({ open: false, tab: 'login', loading: false, error: null });
+      setStatusBanner(`Hoş geldiniz ${cred.profile.firstName}! Oturumun açıldı.`);
+    },
+    [rememberMe]
+  );
 
   const signInWithGoogle = useCallback(async () => {
+    setAuthSheet((p) => ({ ...p, loading: true, error: null }));
     try {
       await signInWithGooglePopup();
       setActiveGuestLimitPrompt(null);
+      setAuthSheet((p) => ({ ...p, open: false, loading: false, error: null }));
       setStatusBanner('Google hesabınla oturum açıldı; verilerin bulutla eşitleniyor.');
     } catch (err) {
-      setStatusBanner(err instanceof Error ? err.message : 'Google oturumu açılamadı.');
+      const msg = err instanceof Error ? err.message : 'Google oturumu açılamadı.';
+      setAuthSheet((p) => ({ ...p, loading: false, error: msg }));
+      setStatusBanner(msg);
     }
   }, []);
 
   const signOutUser = useCallback(async () => {
-    await signOutFirebase();
+    persistLocalSessionFlag(false, rememberMe);
+    setLocalMember(null);
+    if (cloudUser) {
+      await signOutFirebase();
+    }
+    setAuthSheet((p) => ({ ...p, open: false, error: null, loading: false }));
     setStatusBanner('Oturum güvenli biçimde kapatıldı.');
-  }, []);
+  }, [cloudUser, rememberMe]);
+
+  const updateProfileDetails = useCallback(
+    (ageRaw: string, schoolRaw: string, level: EducationLevel, departmentRaw: string) => {
+      const parsedAge = Number.parseInt(ageRaw, 10);
+      const cleanSchool = sanitizeFreeText(schoolRaw, 80);
+      const cleanDept = sanitizeFreeText(departmentRaw, 80);
+
+      setScoped((prev) => ({
+        ...prev,
+        educationLevel: level,
+        universityDepartment: cleanDept || prev.universityDepartment
+      }));
+
+      if (localMember) {
+        const updatedProfile: LocalMemberProfile = {
+          ...localMember,
+          age: Number.isFinite(parsedAge) && parsedAge >= 7 && parsedAge <= 99 ? parsedAge : localMember.age,
+          schoolName: cleanSchool || localMember.schoolName,
+          educationLevel: level
+        };
+        setLocalMember(updatedProfile);
+        const cred = readStoredCredential();
+        if (cred) {
+          try {
+            localStorage.setItem(LOCAL_CRED_KEY, JSON.stringify({ ...cred, profile: updatedProfile }));
+          } catch {
+            // Ignore
+          }
+        }
+      }
+      setStatusBanner('Eğitim ve profil bilgilerin güncellendi.');
+    },
+    [localMember]
+  );
+
+  const updateAvatarDataUrl = useCallback(
+    (dataUrl: string | null) => {
+      if (!localMember) {
+        setStatusBanner('Profil fotoğrafını kaydetmek için önce ücretsiz bireysel üyelik oluşturmalısın.');
+        return;
+      }
+      const updatedProfile: LocalMemberProfile = { ...localMember, avatarUri: dataUrl };
+      setLocalMember(updatedProfile);
+      const cred = readStoredCredential();
+      if (cred) {
+        try {
+          localStorage.setItem(LOCAL_CRED_KEY, JSON.stringify({ ...cred, profile: updatedProfile }));
+        } catch {
+          // Ignore
+        }
+      }
+      setStatusBanner(dataUrl ? 'Profil fotoğrafın güncellendi.' : 'Profil fotoğrafı kaldırıldı.');
+    },
+    [localMember]
+  );
 
   const setKvkkConsent = useCallback(
     (enabled: boolean) => {
@@ -669,6 +1118,281 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     },
     [uid]
   );
+
+  const sendReminderPreview = useCallback(() => {
+    const msg = `Çalışma hatırlatıcısı (${prefs.reminderTime}): Bugünkü Eksiklerim listenden 1 kök yanılgıyı onarmaya hazır mısın?`;
+    setStatusBanner(msg);
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+      try {
+        new Notification('kökiz Çalışma Hatırlatıcısı', { body: msg });
+      } catch {
+        // Ignore notification errors in sandboxed browsers
+      }
+    }
+  }, [prefs.reminderTime]);
+
+  const resetGuestDemo = useCallback(() => {
+    setPrefs((p) => ({ ...p, guestUsedFeatures: [] }));
+    const freshGuest: ScopedLocalStore = {
+      subjects: INITIAL_SUBJECTS,
+      programItems: INITIAL_PROGRAM_ITEMS,
+      gapNotes: {},
+      gaps: uid ? scoped.gaps : INITIAL_GUEST_GAPS,
+      labSessions: [],
+      universityDepartment: 'Bilgisayar Mühendisliği',
+      sinaptikBestByLevelSubject: {},
+      educationLevel: 'lise',
+      completedQuestionIds: [],
+      bookmarkedTopicIds: [],
+      learningPace: 'balanced'
+    };
+    setScoped(freshGuest);
+    setContinuousAkis(INITIAL_CONTINUOUS);
+    setQuickScan(INITIAL_QUICK_SCAN);
+    setSinaptikRun(INITIAL_SINAPTIK);
+    setStatusBanner('Misafir demo verileri ve deneme hakları yenilendi.');
+  }, [uid, scoped.gaps]);
+
+  // --- Subjects & Program ---
+
+  const addSubjectValidated = useCallback((rawName: string, studyRaw: string, targetRaw: string): string | null => {
+    const clean = sanitizeFreeText(rawName, 42);
+    if (clean.length < 2) return 'Lütfen en az 2 karakterlik bir ders adı gir.';
+    const studyVal = Number.parseFloat(studyRaw.replace(',', '.'));
+    const targetVal = Number.parseFloat(targetRaw.replace(',', '.'));
+    if (!Number.isFinite(studyVal) || studyVal < 0 || studyVal > 200) {
+      return 'Başlangıç çalışma saati 0 ile 200 arasında olmalıdır.';
+    }
+    if (!Number.isFinite(targetVal) || targetVal < 0.5 || targetVal > 200) {
+      return 'Haftalık hedef saati 0.5 ile 200 arasında olmalıdır.';
+    }
+    const exists = scoped.subjects.some((s) => s.name.toLowerCase() === clean.toLowerCase());
+    if (exists) return `'${clean}' dersi zaten listende bulunuyor.`;
+
+    setScoped((p) => ({
+      ...p,
+      subjects: [
+        ...p.subjects,
+        {
+          id: `sub_${crypto.randomUUID().slice(0, 8)}`,
+          name: clean,
+          studyHours: Number(studyVal.toFixed(1)),
+          targetHours: Number(targetVal.toFixed(1)),
+          colorIndex: p.subjects.length % 6
+        }
+      ]
+    }));
+    setStatusBanner(`'${clean}' ders listene eklendi.`);
+    return null;
+  }, [scoped.subjects]);
+
+  const editSubjectValidated = useCallback(
+    (subjectId: string, rawName: string, studyRaw: string, targetRaw: string, colorIndex: number): string | null => {
+      const clean = sanitizeFreeText(rawName, 42);
+      if (clean.length < 2) return 'Lütfen en az 2 karakterlik bir ders adı gir.';
+      const studyVal = Number.parseFloat(studyRaw.replace(',', '.'));
+      const targetVal = Number.parseFloat(targetRaw.replace(',', '.'));
+      if (!Number.isFinite(studyVal) || studyVal < 0 || studyVal > 200) {
+        return 'Çalışma saati 0 ile 200 arasında olmalıdır.';
+      }
+      if (!Number.isFinite(targetVal) || targetVal < 0.5 || targetVal > 200) {
+        return 'Haftalık hedef saati 0.5 ile 200 arasında olmalıdır.';
+      }
+      const conflict = scoped.subjects.some((s) => s.id !== subjectId && s.name.toLowerCase() === clean.toLowerCase());
+      if (conflict) return `'${clean}' adında başka bir ders zaten var.`;
+
+      setScoped((p) => ({
+        ...p,
+        subjects: p.subjects.map((s) =>
+          s.id === subjectId
+            ? {
+                ...s,
+                name: clean,
+                studyHours: Number(studyVal.toFixed(1)),
+                targetHours: Number(targetVal.toFixed(1)),
+                colorIndex
+              }
+            : s
+        )
+      }));
+      setStatusBanner(`'${clean}' güncellendi.`);
+      return null;
+    },
+    [scoped.subjects]
+  );
+
+  const deleteSubject = useCallback((subjectId: string) => {
+    setScoped((p) => ({
+      ...p,
+      subjects: p.subjects.filter((s) => s.id !== subjectId)
+    }));
+    setStatusBanner('Ders listeden çıkarıldı.');
+  }, []);
+
+  const saveProgramItem = useCallback(
+    (
+      existingId: string | null,
+      dayLabel: string,
+      timeSlot: string,
+      subject: string,
+      topic: string,
+      goalNote: string
+    ) => {
+      const cleanDay = sanitizeFreeText(dayLabel, 24) || 'Salı';
+      const cleanTime = sanitizeFreeText(timeSlot, 24) || '19:30 - 20:15';
+      const cleanSubject = sanitizeFreeText(subject, 40) || 'Matematik';
+      const cleanTopic = sanitizeFreeText(topic, 80) || 'Kavram Onarım Tekrarı';
+      const cleanNote = sanitizeFreeText(goalNote, 200) || 'Akış teşhisinden gelen eksiği pekiştir';
+
+      setScoped((p) => {
+        if (existingId) {
+          return {
+            ...p,
+            programItems: p.programItems.map((it) =>
+              it.id === existingId
+                ? {
+                    ...it,
+                    dayLabel: cleanDay,
+                    timeSlot: cleanTime,
+                    subject: cleanSubject,
+                    topic: cleanTopic,
+                    goalNote: cleanNote
+                  }
+                : it
+            )
+          };
+        }
+        const newItem: StudyProgramItem = {
+          id: `prog_${crypto.randomUUID().slice(0, 8)}`,
+          dayLabel: cleanDay,
+          timeSlot: cleanTime,
+          subject: cleanSubject,
+          topic: cleanTopic,
+          goalNote: cleanNote,
+          isCompleted: false,
+          source: 'manual'
+        };
+        return { ...p, programItems: [newItem, ...p.programItems] };
+      });
+      setStatusBanner(existingId ? 'Program bloğu güncellendi.' : 'Yeni program bloğu eklendi.');
+    },
+    []
+  );
+
+  const generateAiProgram = useCallback(() => {
+    const activeGaps = scoped.gaps.filter((g) => g.status !== 'repaired');
+    const primaryGap = activeGaps[0];
+    const secondaryGap = activeGaps[1];
+    const defaultSubj = scoped.subjects[0]?.name || 'Matematik';
+    const paceLabel =
+      scoped.learningPace === 'intensive'
+        ? 'Yoğun'
+        : scoped.learningPace === 'steady'
+          ? 'Sakin'
+          : 'Dengeli';
+
+    const generated: StudyProgramItem[] = [
+      {
+        id: `prog_ai_${crypto.randomUUID().slice(0, 6)}`,
+        dayLabel: 'Bugün',
+        timeSlot: `${prefs.reminderTime} - 20:45`,
+        subject: primaryGap?.subjectHint || defaultSubj,
+        topic: primaryGap?.topic || 'Kök Yanılgı Onarım Bloğu',
+        goalNote: primaryGap
+          ? `${paceLabel} plan: '${primaryGap.misconceptionName}' için kökiz Lab'da karşı örnek incele.`
+          : `${paceLabel} plan: Akış modülünde 5 kavramsal teşhis sorusu çöz.`,
+        isCompleted: false,
+        source: 'ai'
+      },
+      {
+        id: `prog_ai_${crypto.randomUUID().slice(0, 6)}`,
+        dayLabel: 'Yarın',
+        timeSlot: '18:30 - 19:15',
+        subject: secondaryGap?.subjectHint || scoped.subjects[1]?.name || 'Fizik',
+        topic: secondaryGap?.topic || 'Sinaptik Pekiştirme Turu',
+        goalNote: 'Sinaptik beyin ağında 30 sn süreli 10 soruluk refleks turu tamamla.',
+        isCompleted: false,
+        source: 'ai'
+      }
+    ];
+
+    setScoped((p) => ({
+      ...p,
+      programItems: [...generated, ...p.programItems.filter((it) => it.source !== 'ai')]
+    }));
+    setStatusBanner('Eksiklerim ve tempon doğrultusunda asistan program önerisi hazırlandı.');
+  }, [scoped.gaps, scoped.subjects, scoped.learningPace, prefs.reminderTime]);
+
+  const resolveSubjectForGap = useCallback((gap: MisconceptionGapDoc): string => {
+    if (gap.subjectHint && gap.subjectHint.trim()) return gap.subjectHint.trim();
+    const matchedQ = DEMO_QUESTIONS.find((q) => q.id === gap.questionId);
+    if (matchedQ?.subject) return matchedQ.subject;
+    const lowerTopic = gap.topic.toLowerCase();
+    if (lowerTopic.includes('türev') || lowerTopic.includes('integral') || lowerTopic.includes('limit')) {
+      return 'Matematik';
+    }
+    if (lowerTopic.includes('newton') || lowerTopic.includes('kuvvet') || lowerTopic.includes('fizik')) {
+      return 'Fizik';
+    }
+    if (lowerTopic.includes('mol') || lowerTopic.includes('kimya') || lowerTopic.includes('denge')) {
+      return 'Kimya';
+    }
+    return 'Genel';
+  }, []);
+
+  const subjectSummaries = useMemo<SubjectProgressSummary[]>(() => {
+    const names = Array.from(
+      new Set([
+        ...scoped.subjects.map((s) => s.name),
+        ...scoped.gaps.map((g) => resolveSubjectForGap(g))
+      ])
+    ).filter(Boolean);
+
+    return names.map((subject) => {
+      const subGaps = scoped.gaps.filter(
+        (g) => resolveSubjectForGap(g).toLowerCase() === subject.toLowerCase()
+      );
+      const activeGaps = subGaps.filter((g) => g.status === 'active').length;
+      const repairingGaps = subGaps.filter((g) => g.status === 'repairing').length;
+      const repairedGaps = subGaps.filter((g) => g.status === 'repaired').length;
+      const totalGaps = subGaps.length;
+
+      const subQuestions = DEMO_QUESTIONS.filter(
+        (q) => q.subject.toLowerCase() === subject.toLowerCase()
+      );
+      const solvedQuestions = subQuestions.filter((q) =>
+        scoped.completedQuestionIds.includes(q.id)
+      ).length;
+
+      const subProgram = scoped.programItems.filter(
+        (p) => p.subject.toLowerCase() === subject.toLowerCase()
+      );
+      const completedProgramSlots = subProgram.filter((p) => p.isCompleted).length;
+
+      const userSub = scoped.subjects.find((s) => s.name.toLowerCase() === subject.toLowerCase());
+      const hoursRatio = userSub && userSub.targetHours > 0 ? Math.min(1, userSub.studyHours / userSub.targetHours) : 0;
+      const gapRepairRatio =
+        totalGaps > 0
+          ? (repairedGaps + repairingGaps * 0.45) / totalGaps
+          : hoursRatio > 0
+            ? hoursRatio
+            : 0.45;
+      const masteryPercent = Math.round(Math.min(100, Math.max(12, gapRepairRatio * 100)));
+
+      return {
+        subject,
+        totalGaps,
+        activeGaps,
+        repairingGaps,
+        repairedGaps,
+        solvedQuestions,
+        totalQuestions: Math.max(subQuestions.length, 1),
+        completedProgramSlots,
+        totalProgramSlots: subProgram.length,
+        masteryPercent
+      };
+    });
+  }, [scoped.subjects, scoped.gaps, scoped.completedQuestionIds, scoped.programItems, resolveSubjectForGap]);
 
   // --- Akış & Hızlı Tarama ---
 
@@ -682,7 +1406,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setActiveGuestLimitPrompt('akis');
         return;
       }
-      const cleanTopic = anonymizeForAi(rawTopic) || 'Matematik';
+      const cleanTopic = anonymizeForAi(rawTopic, localMember) || 'Matematik';
       setAkisSubMode('continuous');
       setContinuousAkis({
         ...INITIAL_CONTINUOUS,
@@ -692,12 +1416,10 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       });
       const { questions } = await generateAkisQuestionBatchAi(cleanTopic, scoped.educationLevel, 5, 0);
       setContinuousAkis((prev) =>
-        prev.sessionActive
-          ? { ...prev, loadingInitial: false, questions, batchIndex: 1 }
-          : prev
+        prev.sessionActive ? { ...prev, loadingInitial: false, questions, batchIndex: 1 } : prev
       );
     },
-    [prefs.kvkkConsent, hasUsedGuestTrial, scoped.educationLevel]
+    [prefs.kvkkConsent, hasUsedGuestTrial, localMember, scoped.educationLevel]
   );
 
   const submitContinuousAnswer = useCallback(() => {
@@ -724,6 +1446,13 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       });
     }
 
+    setScoped((p) => ({
+      ...p,
+      completedQuestionIds: p.completedQuestionIds.includes(question.id)
+        ? p.completedQuestionIds
+        : [...p.completedQuestionIds, question.id]
+    }));
+
     recordInAppStudyHours(question.subject || continuousAkis.topicPrompt, 0.1);
     setContinuousAkis((prev) => ({
       ...prev,
@@ -739,7 +1468,14 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             ])
           )
     }));
-  }, [continuousAkis, consumeGuestTrialOrPrompt, prefs.soundEnabled, prefs.vibrationEnabled, recordMisconceptionGap, recordInAppStudyHours]);
+  }, [
+    continuousAkis,
+    consumeGuestTrialOrPrompt,
+    prefs.soundEnabled,
+    prefs.vibrationEnabled,
+    recordMisconceptionGap,
+    recordInAppStudyHours
+  ]);
 
   const requestContinuousDiagnosis = useCallback(async () => {
     if (!prefs.kvkkConsent) {
@@ -754,9 +1490,10 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (!question || selected === null) return;
 
     setContinuousAkis((prev) => ({ ...prev, aiLoading: true, aiError: null }));
-    const res = await diagnoseFlowAnswerAi(question, selected, continuousAkis.studentReasoning);
+    const cleanReason = anonymizeForAi(continuousAkis.studentReasoning, localMember);
+    const res = await diagnoseFlowAnswerAi(question, selected, cleanReason);
     setContinuousAkis((prev) => ({ ...prev, aiLoading: false, aiResult: res }));
-  }, [prefs.kvkkConsent, continuousAkis]);
+  }, [prefs.kvkkConsent, continuousAkis, localMember]);
 
   const nextContinuousQuestion = useCallback(async () => {
     if (hasUsedGuestTrial('akis')) {
@@ -765,6 +1502,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     const nextIdx = continuousAkis.currentIndex + 1;
     if (nextIdx >= continuousAkis.questions.length) {
+      setContinuousAkis((prev) => ({ ...prev, loadingMore: true }));
       const { questions: extra } = await generateAkisQuestionBatchAi(
         continuousAkis.topicPrompt,
         scoped.educationLevel,
@@ -773,6 +1511,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       );
       setContinuousAkis((prev) => ({
         ...prev,
+        loadingMore: false,
         questions: [...prev.questions, ...extra],
         currentIndex: nextIdx,
         batchIndex: prev.batchIndex + 1,
@@ -803,7 +1542,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       if (!consumeGuestTrialOrPrompt('hizli_tarama')) return;
 
-      const cleanScope = anonymizeForAi(rawScope) || 'Matematik ve Fizik Temelleri';
+      const cleanScope = anonymizeForAi(rawScope, localMember) || 'Matematik ve Fizik Temelleri';
       setAkisSubMode('quick_scan');
       setQuickScan({
         scopePrompt: cleanScope,
@@ -829,7 +1568,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         isAiGenerated: !isFallback
       }));
     },
-    [prefs.kvkkConsent, consumeGuestTrialOrPrompt, scoped.educationLevel]
+    [prefs.kvkkConsent, consumeGuestTrialOrPrompt, localMember, scoped.educationLevel]
   );
 
   const nextQuickScanOrFinish = useCallback(() => {
@@ -902,7 +1641,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setLabScenarioError('Senaryoyu yapay zekâ ile hazırlamak için KVKK onayını açmalısın.');
         return;
       }
-      const cleaned = anonymizeForAi(rawTopic);
+      const cleaned = anonymizeForAi(rawTopic, localMember);
       if (!cleaned) {
         setLabScenarioError('Lütfen üzerinde çalışmak istediğin bir konu veya senaryo yaz.');
         return;
@@ -919,8 +1658,26 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setSelectedRuptureStep(0);
       setLabScenarioLoading(false);
     },
-    [prefs.kvkkConsent, consumeGuestTrialOrPrompt, labMode, scoped.educationLevel]
+    [prefs.kvkkConsent, localMember, consumeGuestTrialOrPrompt, labMode, scoped.educationLevel]
   );
+
+  const loadSampleLabScenario = useCallback(() => {
+    const q = DEMO_QUESTIONS[0];
+    setLabTopicPrompt(q.topic);
+    setLabScenario({
+      id: q.id,
+      subject: q.subject,
+      topic: q.topic,
+      question: q.question,
+      solutionSteps: q.solutionSteps,
+      rootHint: q.rootHint,
+      learningOutcome: q.learningOutcome,
+      isAiGenerated: false
+    });
+    setSelectedRuptureStep(0);
+    setLabAiResult(null);
+    setLabAiError(null);
+  }, []);
 
   const runLabAnalysis = useCallback(async () => {
     if (!prefs.kvkkConsent) {
@@ -948,7 +1705,8 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     setLabAiLoading(true);
     setLabAiError(null);
-    const res = await diagnoseFlowAnswerAi(question, 0, labStudentInput);
+    const cleanInput = anonymizeForAi(labStudentInput, localMember);
+    const res = await diagnoseFlowAnswerAi(question, 0, cleanInput);
     setLabAiLoading(false);
     setLabAiResult(res);
     recordInAppStudyHours(question.subject || question.topic, 0.2);
@@ -967,7 +1725,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         labSessions: [
           {
             id: `local_lab_${crypto.randomUUID()}`,
-            userId: 'guest',
+            userId: localMember ? 'local_member' : 'guest',
             mode: labMode,
             topic: question.topic,
             misconceptionName: res.misconceptionName,
@@ -995,6 +1753,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     consumeGuestTrialOrPrompt,
     labScenario,
     labStudentInput,
+    localMember,
     recordInAppStudyHours,
     uid,
     recordMisconceptionGap
@@ -1023,6 +1782,26 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setDestination('kokiz_lab');
   }, []);
 
+  const openQuestionInLab = useCallback((q: QuestionCard) => {
+    setLabModeState('kopma');
+    setLabTopicPrompt(q.topic);
+    setLabScenario({
+      id: `lab_q_${q.id}`,
+      subject: q.subject,
+      topic: q.topic,
+      question: q.question,
+      solutionSteps: q.solutionSteps,
+      rootHint: q.rootHint,
+      learningOutcome: q.learningOutcome,
+      isAiGenerated: false
+    });
+    setSelectedRuptureStep(0);
+    setLabStudentInput('');
+    setLabAiResult(null);
+    setLabAiError(null);
+    setDestination('kokiz_lab');
+  }, []);
+
   // --- 3D Lab ---
 
   const generate3DScene = useCallback(
@@ -1032,7 +1811,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return;
       }
       if (!consumeGuestTrialOrPrompt('sahne_3d')) return;
-      const clean = anonymizeForAi(rawPrompt) || DEFAULT_3D_SCENE.promptUsed;
+      const clean = anonymizeForAi(rawPrompt, localMember) || DEFAULT_3D_SCENE.promptUsed;
       setScene3DPrompt(clean);
       setScene3DLoading(true);
       setScene3DError(null);
@@ -1040,7 +1819,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setActiveScene3D(spec);
       setScene3DLoading(false);
     },
-    [prefs.kvkkConsent, consumeGuestTrialOrPrompt]
+    [prefs.kvkkConsent, consumeGuestTrialOrPrompt, localMember]
   );
 
   // --- Sinaptik ---
@@ -1052,15 +1831,19 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return;
       }
       if (!consumeGuestTrialOrPrompt('fetih')) return;
-      const effectiveLevel = isSignedIn ? scoped.educationLevel : level;
+      const effectiveLevel = isSignedIn && localMember ? localMember.educationLevel : level;
       const chosenAreas =
         areas.length >= 3
           ? areas.slice(0, 3)
-          : (effectiveLevel === 'lise' ? SINAPTIK_LISE_AREAS : universityAreasFor(scoped.universityDepartment, scoped.subjects)).slice(0, 3);
+          : (effectiveLevel === 'lise'
+              ? SINAPTIK_LISE_AREAS
+              : universityAreasFor(scoped.universityDepartment, scoped.subjects)
+            ).slice(0, 3);
 
       setSinaptikRun({
         ...INITIAL_SINAPTIK,
         active: true,
+        paused: false,
         educationLevel: effectiveLevel,
         selectedAreas: chosenAreas,
         loadingQuestion: true
@@ -1079,13 +1862,20 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         secondsRemaining: 30
       }));
     },
-    [prefs.kvkkConsent, consumeGuestTrialOrPrompt, isSignedIn, scoped.educationLevel, scoped.universityDepartment, scoped.subjects]
+    [
+      prefs.kvkkConsent,
+      consumeGuestTrialOrPrompt,
+      isSignedIn,
+      localMember,
+      scoped.universityDepartment,
+      scoped.subjects
+    ]
   );
 
   const submitSinaptikOption = useCallback(
     (idx: number) => {
       const q = sinaptikRun.currentQuestion;
-      if (!q || sinaptikRun.answerSubmitted || !sinaptikRun.active) return;
+      if (!q || sinaptikRun.answerSubmitted || !sinaptikRun.active || sinaptikRun.paused) return;
 
       const isCorrect = idx === q.correctIndex;
       const nextAnswered = sinaptikRun.answeredCount + 1;
@@ -1154,7 +1944,10 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             : 'Doğru! Beyin ağına yeni sinaptik bağlantı eklendi.'
           : 'Yanlış cevap. Sinaptik bağlantı hasar aldı (-1 can).',
         lastMisconceptionHint: q.rootHint,
-        nodes: [...prev.nodes, newNode]
+        nodes: [...prev.nodes, newNode],
+        caughtMisconceptions: isCorrect
+          ? prev.caughtMisconceptions
+          : Array.from(new Set([...prev.caughtMisconceptions, q.misconceptionName]))
       }));
     },
     [
@@ -1239,12 +2032,10 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setActiveGuestLimitPrompt('sohbet');
         return;
       }
-      const cleanPrompt = anonymizeForAi(rawPrompt);
+      const cleanPrompt = anonymizeForAi(rawPrompt, localMember);
       if (!cleanPrompt) return;
 
-      const roleTitle =
-        chatRole === 'socratic' ? 'Sokratik Koç' : chatRole === 'fast' ? 'Hızlı Kontrol' : 'Türev & Fizik Uzmanı';
-
+      const roleTitle = CHAT_ROLE_META[chatRole].title;
       const userMsg: ChatMessage = {
         id: `u_${crypto.randomUUID().slice(0, 8)}`,
         isFromUser: true,
@@ -1254,52 +2045,158 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setChatMessages((prev) => [...prev, userMsg]);
       setChatLoading(true);
 
-      const reply = await generateChatReplyAi(chatRole, cleanPrompt);
-      consumeGuestTrialOrPrompt('sohbet');
-      setChatLoading(false);
-      setChatMessages((prev) => [
-        ...prev,
-        {
-          id: `a_${crypto.randomUUID().slice(0, 8)}`,
-          isFromUser: false,
-          text: reply,
-          roleTitle
-        }
-      ]);
+      try {
+        const reply = await generateChatReplyAi(chatRole, cleanPrompt);
+        consumeGuestTrialOrPrompt('sohbet');
+        setChatLoading(false);
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            id: `a_${crypto.randomUUID().slice(0, 8)}`,
+            isFromUser: false,
+            text: reply,
+            roleTitle
+          }
+        ]);
+      } catch {
+        setChatLoading(false);
+        setChatMessages((prev) => [
+          ...prev,
+          {
+            id: `err_${crypto.randomUUID().slice(0, 8)}`,
+            isFromUser: false,
+            text: 'Bağlantı gecikmesi nedeniyle yanıt tamamlanamadı. Tekrar deneyebilirsin.',
+            roleTitle,
+            isError: true
+          }
+        ]);
+      }
     },
-    [prefs.kvkkConsent, hasUsedGuestTrial, chatRole, consumeGuestTrialOrPrompt]
+    [prefs.kvkkConsent, hasUsedGuestTrial, localMember, chatRole, consumeGuestTrialOrPrompt]
   );
+
+  const retryChatMessage = useCallback(
+    async (messageId: string) => {
+      const idx = chatMessages.findIndex((m) => m.id === messageId);
+      if (idx <= 0) return;
+      const prevUser = [...chatMessages.slice(0, idx)].reverse().find((m) => m.isFromUser);
+      if (!prevUser) return;
+      setChatMessages((prev) => prev.filter((m) => m.id !== messageId));
+      await sendChatMessage(prevUser.text);
+    },
+    [chatMessages, sendChatMessage]
+  );
+
+  const saveMessageToProgram = useCallback((msg: ChatMessage) => {
+    const newItem: StudyProgramItem = {
+      id: `prog_chat_${crypto.randomUUID().slice(0, 6)}`,
+      dayLabel: 'Bu Hafta',
+      timeSlot: '20:00 - 20:45',
+      subject: msg.roleTitle,
+      topic: 'Sohbet Kavram Tekrarı',
+      goalNote: msg.text.slice(0, 140),
+      isCompleted: false,
+      source: 'ai'
+    };
+    setScoped((p) => ({ ...p, programItems: [newItem, ...p.programItems] }));
+    setStatusBanner('Asistan notu Profilindeki Çalışma Programına eklendi.');
+  }, []);
+
+  const memberBadgeLabel = useMemo(() => {
+    if (localMember?.firstName) return localMember.firstName;
+    if (cloudUser) return 'Bulut Üyesi';
+    return 'Misafir';
+  }, [localMember, cloudUser]);
+
+  const memberInitials = useMemo(() => {
+    if (localMember) {
+      return `${localMember.firstName.charAt(0)}${localMember.lastName.charAt(0)}`.toUpperCase();
+    }
+    if (cloudUser?.displayName) {
+      const parts = cloudUser.displayName.trim().split(/\s+/);
+      return parts
+        .slice(0, 2)
+        .map((p) => p.charAt(0).toUpperCase())
+        .join('');
+    }
+    return '';
+  }, [localMember, cloudUser]);
+
+  const toggleThemeMode = useCallback(() => {
+    setPrefs((p) => ({
+      ...p,
+      themeMode:
+        p.themeMode === 'warm_linen'
+          ? 'pure_black'
+          : p.themeMode === 'pure_black'
+            ? 'light'
+            : 'warm_linen'
+    }));
+  }, []);
 
   const value = useMemo<KokizContextValue>(
     () => ({
+      hasPassedLaunchWelcome,
+      finishLaunchWelcome,
+      resetToWelcome,
       destination,
       navigate,
       cloudUser,
+      localMember,
       isSignedIn,
+      isCloudSynced,
+      firebaseConfigured: isFirebaseWebConfigured,
       authLoading,
+      memberBadgeLabel,
+      memberInitials,
+      rememberMe,
+      setRememberMe,
+      authSheet,
+      openAuthSheet,
+      closeAuthSheet,
+      clearAuthError,
+      registerLocalMember,
+      loginLocalMember,
+      signInWithGoogle,
+      signOutUser,
+      updateProfileDetails,
+      updateAvatarDataUrl,
+      activeLegalDoc,
+      openLegalDoc: (doc) => setActiveLegalDoc(doc),
+      closeLegalDoc: () => setActiveLegalDoc(null),
       statusBanner,
+      showBanner: (msg) => setStatusBanner(msg),
       clearStatusBanner: () => setStatusBanner(null),
       prefs,
-      setThemeMode: (mode) => setPrefs((p) => ({ ...p, themeMode: mode })),
+      setThemeMode: (themeMode) => setPrefs((p) => ({ ...p, themeMode })),
+      toggleThemeMode,
       setKvkkConsent,
+      setAnalyticsCookiesEnabled: (analyticsCookiesEnabled) =>
+        setPrefs((p) => ({ ...p, analyticsCookiesEnabled })),
       setSoundEnabled: (soundEnabled) => setPrefs((p) => ({ ...p, soundEnabled })),
       setTtsEnabled: (ttsEnabled) => setPrefs((p) => ({ ...p, ttsEnabled })),
       setVibrationEnabled: (vibrationEnabled) => setPrefs((p) => ({ ...p, vibrationEnabled })),
+      setNotificationsEnabled: (notificationsEnabled) =>
+        setPrefs((p) => ({ ...p, notificationsEnabled })),
+      setReminderTime: (reminderTime) => setPrefs((p) => ({ ...p, reminderTime })),
+      sendReminderPreview,
+      resetGuestDemo,
       hasUsedGuestTrial,
       activeGuestLimitPrompt,
       dismissGuestLimitPrompt: () => setActiveGuestLimitPrompt(null),
-      signInWithGoogle,
-      signOutUser,
-      educationLevel: scoped.educationLevel,
+      educationLevel: localMember?.educationLevel ?? scoped.educationLevel,
       setEducationLevel: (educationLevel) => setScoped((p) => ({ ...p, educationLevel })),
       universityDepartment: scoped.universityDepartment,
-      setUniversityDepartment: (universityDepartment) => setScoped((p) => ({ ...p, universityDepartment })),
+      setUniversityDepartment: (universityDepartment) =>
+        setScoped((p) => ({ ...p, universityDepartment })),
       subjects: scoped.subjects,
       adjustSubjectHours: (id, delta) =>
         setScoped((p) => ({
           ...p,
           subjects: p.subjects.map((s) =>
-            s.id === id ? { ...s, studyHours: Math.max(0, Number((s.studyHours + delta).toFixed(2))) } : s
+            s.id === id
+              ? { ...s, studyHours: Math.max(0, Number((s.studyHours + delta).toFixed(2))) }
+              : s
           )
         })),
       resetSubjectHours: (id) =>
@@ -1307,32 +2204,12 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           ...p,
           subjects: p.subjects.map((s) => (s.id === id ? { ...s, studyHours: 0 } : s))
         })),
-      addSubject: (name, targetHours) => {
-        const clean = name.trim().slice(0, 40);
-        if (!clean) return;
-        setScoped((p) => ({
-          ...p,
-          subjects: [
-            ...p.subjects,
-            {
-              id: `sub_${crypto.randomUUID().slice(0, 8)}`,
-              name: clean,
-              studyHours: 0,
-              targetHours: Math.max(1, targetHours),
-              colorIndex: p.subjects.length % 5
-            }
-          ]
-        }));
-      },
+      addSubjectValidated,
+      editSubjectValidated,
+      deleteSubject,
       programItems: scoped.programItems,
-      addProgramItem: (item) =>
-        setScoped((p) => ({
-          ...p,
-          programItems: [
-            { ...item, id: `prog_${crypto.randomUUID().slice(0, 8)}`, isCompleted: false },
-            ...p.programItems
-          ]
-        })),
+      saveProgramItem,
+      generateAiProgram,
       toggleProgramItem: (id) =>
         setScoped((p) => ({
           ...p,
@@ -1350,7 +2227,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       saveGapNote: (gapId, note) =>
         setScoped((p) => ({
           ...p,
-          gapNotes: { ...p.gapNotes, [gapId]: note.slice(0, 500) }
+          gapNotes: { ...p.gapNotes, [gapId]: note.slice(0, 1000) }
         })),
       updateGapStatus: (gapId, status) => {
         if (uid) {
@@ -1372,6 +2249,11 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           }));
         }
       },
+      resolveSubjectForGap,
+      selectedEksiklerimSubject,
+      setSelectedEksiklerimSubject,
+      selectedGapFilter,
+      setSelectedGapFilter,
       learningPace: scoped.learningPace,
       setLearningPace: (learningPace) => setScoped((p) => ({ ...p, learningPace })),
       labSessions: scoped.labSessions,
@@ -1385,7 +2267,9 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           void updateCloudProfileFields(uid, { bookmarkedTopicIds: next }).catch(() => {});
         }
       },
+      completedQuestionIds: scoped.completedQuestionIds,
       duelBestScore,
+      subjectSummaries,
       akisSubMode,
       setAkisSubMode,
       continuousAkis,
@@ -1432,6 +2316,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       labScenarioLoading,
       labScenarioError,
       generateCustomLabScenario,
+      loadSampleLabScenario,
       clearLabScenario: () => {
         setLabScenario(null);
         setLabStudentInput('');
@@ -1447,6 +2332,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       labAiResult,
       runLabAnalysis,
       openGapInLab,
+      openQuestionInLab,
       scene3DPrompt,
       setScene3DPrompt,
       activeScene3D,
@@ -1459,6 +2345,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       startSinaptikRun,
       submitSinaptikOption,
       nextSinaptikQuestion,
+      setSinaptikPaused: (paused) => setSinaptikRun((p) => ({ ...p, paused })),
       resetSinaptikRun: () => setSinaptikRun(INITIAL_SINAPTIK),
       getSinaptikLeaderboard,
       chatRole,
@@ -1474,31 +2361,62 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 : role === 'fast'
                   ? 'Hızlı Kontrol hazır. Kavramı yaz, en fazla 4 net cümleyle özetleyeyim.'
                   : 'Türev & Fizik Uzmanı hazır. Matematik veya mekanik problemini paylaş.',
-            roleTitle:
-              role === 'socratic' ? 'Sokratik Koç' : role === 'fast' ? 'Hızlı Kontrol' : 'Türev & Fizik Uzmanı'
+            roleTitle: CHAT_ROLE_META[role].title
           }
         ]);
       },
       chatMessages,
       chatLoading,
       sendChatMessage,
+      retryChatMessage,
+      saveMessageToProgram,
       clearChatHistory: () => setChatMessages([])
     }),
     [
+      hasPassedLaunchWelcome,
+      finishLaunchWelcome,
+      resetToWelcome,
       destination,
       navigate,
       cloudUser,
+      localMember,
       isSignedIn,
+      isCloudSynced,
       authLoading,
-      statusBanner,
-      prefs,
-      setKvkkConsent,
-      hasUsedGuestTrial,
-      activeGuestLimitPrompt,
+      memberBadgeLabel,
+      memberInitials,
+      rememberMe,
+      setRememberMe,
+      authSheet,
+      openAuthSheet,
+      closeAuthSheet,
+      clearAuthError,
+      registerLocalMember,
+      loginLocalMember,
       signInWithGoogle,
       signOutUser,
+      updateProfileDetails,
+      updateAvatarDataUrl,
+      activeLegalDoc,
+      statusBanner,
+      prefs,
+      toggleThemeMode,
+      setKvkkConsent,
+      sendReminderPreview,
+      resetGuestDemo,
+      hasUsedGuestTrial,
+      activeGuestLimitPrompt,
       scoped,
+      addSubjectValidated,
+      editSubjectValidated,
+      deleteSubject,
+      saveProgramItem,
+      generateAiProgram,
+      resolveSubjectForGap,
+      selectedEksiklerimSubject,
+      selectedGapFilter,
       duelBestScore,
+      subjectSummaries,
       akisSubMode,
       continuousAkis,
       startContinuousAkis,
@@ -1514,6 +2432,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       labScenarioLoading,
       labScenarioError,
       generateCustomLabScenario,
+      loadSampleLabScenario,
       selectedRuptureStep,
       labStudentInput,
       labAiLoading,
@@ -1521,6 +2440,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       labAiResult,
       runLabAnalysis,
       openGapInLab,
+      openQuestionInLab,
       scene3DPrompt,
       activeScene3D,
       scene3DLoading,
@@ -1535,7 +2455,10 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       chatRole,
       chatMessages,
       chatLoading,
-      sendChatMessage
+      sendChatMessage,
+      retryChatMessage,
+      saveMessageToProgram,
+      uid
     ]
   );
 

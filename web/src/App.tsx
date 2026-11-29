@@ -1,7 +1,14 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { KokizProvider, useKokiz } from './context/KokizContext';
-import { GuestLimitModal, SidebarNav, TopBar } from './components/KokizChrome';
+import {
+  KokizAuthSheet,
+  KokizBackdrop,
+  KokizDrawerSheet,
+  KokizTopBar
+} from './components/KokizChrome';
+import { KokizLaunchWelcomeScreen } from './components/LaunchWelcome';
+import { GuestTrialLimitSheet, LegalDocumentSheet } from './components/LegalSecurity';
 import { LandingPage } from './pages/LandingPage';
 import { AkisPage } from './pages/AkisPage';
 import { LabPage } from './pages/LabPage';
@@ -13,8 +20,44 @@ import { DerslerimPage, ProfilPage } from './pages/DerslerimProfilPage';
 import { AyarlarPage, KutuphanePage, YardimKvkkPage } from './pages/KutuphaneAyarlarPages';
 
 const KokizAppShell: React.FC = () => {
-  const { destination, statusBanner, clearStatusBanner } = useKokiz();
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const {
+    hasPassedLaunchWelcome,
+    finishLaunchWelcome,
+    destination,
+    navigate,
+    localMember,
+    isSignedIn,
+    isCloudSynced,
+    firebaseConfigured,
+    memberBadgeLabel,
+    memberInitials,
+    rememberMe,
+    setRememberMe,
+    authSheet,
+    openAuthSheet,
+    closeAuthSheet,
+    clearAuthError,
+    registerLocalMember,
+    loginLocalMember,
+    signInWithGoogle,
+    signOutUser,
+    activeLegalDoc,
+    openLegalDoc,
+    closeLegalDoc,
+    prefs,
+    toggleThemeMode,
+    setAnalyticsCookiesEnabled,
+    subjects,
+    gaps,
+    statusBanner,
+    clearStatusBanner,
+    activeGuestLimitPrompt,
+    dismissGuestLimitPrompt
+  } = useKokiz();
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const activeGapCount = gaps.filter((g) => g.status !== 'repaired').length;
 
   const renderPage = () => {
     switch (destination) {
@@ -47,19 +90,117 @@ const KokizAppShell: React.FC = () => {
     }
   };
 
+  const renderGlobalModals = () => (
+    <>
+      <KokizAuthSheet
+        open={authSheet.open}
+        initialTab={authSheet.tab}
+        isSignedIn={isSignedIn}
+        localMember={localMember}
+        isCloudSynced={isCloudSynced}
+        firebaseConfigured={firebaseConfigured}
+        avatarUri={localMember?.avatarUri ?? null}
+        memberInitials={memberInitials}
+        isLoading={authSheet.loading}
+        errorMessage={authSheet.error}
+        rememberMe={rememberMe}
+        onRememberMeChange={setRememberMe}
+        onDismiss={closeAuthSheet}
+        onRegisterLocal={registerLocalMember}
+        onLoginLocal={loginLocalMember}
+        onGoogleSignIn={signInWithGoogle}
+        onSignOut={signOutUser}
+        onOpenProfile={() => navigate('profil')}
+        onOpenLegalDocument={openLegalDoc}
+        onClearError={clearAuthError}
+      />
+
+      {activeLegalDoc && (
+        <LegalDocumentSheet
+          documentType={activeLegalDoc}
+          analyticsCookiesEnabled={prefs.analyticsCookiesEnabled}
+          onToggleAnalyticsCookies={setAnalyticsCookiesEnabled}
+          onDismiss={closeLegalDoc}
+        />
+      )}
+
+      {activeGuestLimitPrompt && (
+        <GuestTrialLimitSheet
+          feature={activeGuestLimitPrompt}
+          onSignUpClick={() => {
+            dismissGuestLimitPrompt();
+            openAuthSheet('register');
+          }}
+          onSignInClick={() => {
+            dismissGuestLimitPrompt();
+            openAuthSheet('login');
+          }}
+          onDismiss={dismissGuestLimitPrompt}
+        />
+      )}
+    </>
+  );
+
+  if (!hasPassedLaunchWelcome) {
+    return (
+      <KokizBackdrop>
+        <KokizLaunchWelcomeScreen
+          isSignedIn={isSignedIn}
+          userSubjects={subjects}
+          onFinishToHome={() => finishLaunchWelcome('ana_menu')}
+          onStartSignUp={() => {
+            finishLaunchWelcome('ana_menu');
+            openAuthSheet('register');
+          }}
+          onNavigateToDestination={(dest) => finishLaunchWelcome(dest)}
+        />
+        {renderGlobalModals()}
+      </KokizBackdrop>
+    );
+  }
+
+  const contentClass =
+    destination === 'sahne_3d'
+      ? 'kokiz-content-fullbleed'
+      : destination === 'fetih' || destination === 'kokiz_sohbet'
+        ? 'kokiz-content kokiz-content-wide'
+        : 'kokiz-content';
+
   return (
-    <div className="kokiz-shell">
-      <SidebarNav mobileOpen={mobileNavOpen} onCloseMobile={() => setMobileNavOpen(false)} />
+    <KokizBackdrop>
+      <KokizTopBar
+        currentDestination={destination}
+        themeMode={prefs.themeMode}
+        isSignedIn={isSignedIn}
+        memberBadgeLabel={memberBadgeLabel}
+        avatarUri={localMember?.avatarUri ?? null}
+        memberInitials={memberInitials}
+        onOpenDrawer={() => setDrawerOpen(true)}
+        onToggleTheme={toggleThemeMode}
+        onOpenProfileClick={() => navigate('profil')}
+        onSignUpClick={() => openAuthSheet('register')}
+        onSignInClick={() => openAuthSheet('login')}
+      />
 
-      <div className="kokiz-main">
-        <TopBar onOpenMobileNav={() => setMobileNavOpen(true)} />
+      <KokizDrawerSheet
+        open={drawerOpen}
+        currentDestination={destination}
+        isSignedIn={isSignedIn}
+        localMember={localMember}
+        isCloudSynced={isCloudSynced}
+        activeGapCount={activeGapCount}
+        onSelectDestination={navigate}
+        onOpenAuthSheet={() => openAuthSheet('register')}
+        onClose={() => setDrawerOpen(false)}
+      />
 
-        <main className="kokiz-content">
+      <div className="kokiz-main-scroll">
+        <main className={contentClass}>
           {statusBanner && (
             <div
               className="kokiz-card-muted"
               style={{
-                marginBottom: 16,
+                marginBottom: 14,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
@@ -70,8 +211,8 @@ const KokizAppShell: React.FC = () => {
               <span style={{ fontSize: 13.5, color: 'var(--ink-primary)' }}>{statusBanner}</span>
               <button
                 type="button"
-                className="kokiz-btn kokiz-btn-ghost"
-                style={{ minHeight: 32, padding: '0 8px' }}
+                className="kokiz-icon-btn"
+                style={{ width: 34, height: 34 }}
                 onClick={clearStatusBanner}
                 aria-label="Bildirimi Kapat"
               >
@@ -84,17 +225,15 @@ const KokizAppShell: React.FC = () => {
         </main>
       </div>
 
-      <GuestLimitModal />
-    </div>
+      {renderGlobalModals()}
+    </KokizBackdrop>
   );
 };
 
-export const App: React.FC = () => {
-  return (
-    <KokizProvider>
-      <KokizAppShell />
-    </KokizProvider>
-  );
-};
+export const App: React.FC = () => (
+  <KokizProvider>
+    <KokizAppShell />
+  </KokizProvider>
+);
 
 export default App;

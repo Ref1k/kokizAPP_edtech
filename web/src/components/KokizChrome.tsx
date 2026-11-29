@@ -1,279 +1,1009 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  Activity,
   BookOpen,
   Box,
-  Brain,
+  Check,
+  Eye,
+  EyeOff,
   FlaskConical,
   HelpCircle,
   Home,
-  Layers,
-  ListChecks,
+  Lock,
   LogIn,
   LogOut,
   Menu,
   MessageSquare,
+  Moon,
   Palette,
+  PieChart,
+  School,
   Settings,
+  Shield,
+  ShieldCheck,
+  Sun,
+  Target,
   User,
-  X
+  UserPlus,
+  X,
+  Zap
 } from 'lucide-react';
-import { useKokiz } from '../context/KokizContext';
-import { GUEST_TRIAL_FEATURES, KokizDestination, KokizThemeMode, UserSubject } from '../types/kokiz';
-import { isFirebaseWebConfigured } from '../services/firebase';
+import {
+  AuthSheetTab,
+  DESTINATION_LABELS,
+  EDUCATION_LEVEL_LABELS,
+  EducationLevel,
+  KOKIZ_DRAWER_DESTINATIONS,
+  KokizDestination,
+  KokizThemeMode,
+  LegalDocumentType,
+  LocalMemberProfile,
+  THEME_LABELS
+} from '../types/kokiz';
+import { AiTransparencyBadge } from './LegalSecurity';
+import { ProfileAvatarCircle } from './SubjectStatus';
 
-const NAV_ITEMS: Array<{ dest: KokizDestination; label: string; icon: React.ReactNode }> = [
-  { dest: 'ana_menu', label: 'Ana Menü', icon: <Home size={18} /> },
-  { dest: 'akis', label: 'Akış', icon: <Layers size={18} /> },
-  { dest: 'kokiz_lab', label: 'kökiz Lab', icon: <FlaskConical size={18} /> },
-  { dest: 'sahne_3d', label: '3D Lab', icon: <Box size={18} /> },
-  { dest: 'fetih', label: 'Sinaptik', icon: <Brain size={18} /> },
-  { dest: 'kokiz_sohbet', label: 'kökiz Sohbet', icon: <MessageSquare size={18} /> },
-  { dest: 'eksiklerim', label: 'Eksiklerim', icon: <ListChecks size={18} /> },
-  { dest: 'derslerim', label: 'Derslerim', icon: <BookOpen size={18} /> },
-  { dest: 'kutuphane', label: 'Kütüphane', icon: <BookOpen size={18} /> },
-  { dest: 'profil', label: 'Profil & Program', icon: <User size={18} /> },
-  { dest: 'yardim_kvkk', label: 'Yardım / KVKK', icon: <HelpCircle size={18} /> },
-  { dest: 'ayarlar', label: 'Ayarlar', icon: <Settings size={18} /> }
-];
+export const AccentTag: React.FC<{
+  text: string;
+  accentColor: string;
+  containerColor: string;
+}> = ({ text, accentColor, containerColor }) => (
+  <span
+    className="kokiz-tag"
+    style={{
+      background: containerColor,
+      color: accentColor,
+      border: `1px solid color-mix(in srgb, ${accentColor} 22%, transparent)`
+    }}
+  >
+    {text}
+  </span>
+);
 
-const THEME_LABELS: Record<KokizThemeMode, string> = {
-  warm_linen: 'Sıcak Keten',
-  pure_black: 'Tam Siyah',
-  light: 'Aydınlık'
-};
+export const AiDisclaimerStrip: React.FC = () => <AiTransparencyBadge compact />;
 
-export const SidebarNav: React.FC<{ mobileOpen: boolean; onCloseMobile: () => void }> = ({
-  mobileOpen,
-  onCloseMobile
+export const KokizBackdrop: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="kokiz-backdrop">{children}</div>
+);
+
+export const KokizTopBar: React.FC<{
+  currentDestination: KokizDestination;
+  themeMode: KokizThemeMode;
+  isSignedIn: boolean;
+  memberBadgeLabel: string;
+  avatarUri: string | null;
+  memberInitials: string;
+  onOpenDrawer: () => void;
+  onToggleTheme: () => void;
+  onOpenProfileClick: () => void;
+  onSignUpClick: () => void;
+  onSignInClick: () => void;
+}> = ({
+  currentDestination,
+  themeMode,
+  isSignedIn,
+  memberBadgeLabel,
+  avatarUri,
+  memberInitials,
+  onOpenDrawer,
+  onToggleTheme,
+  onOpenProfileClick,
+  onSignUpClick,
+  onSignInClick
 }) => {
-  const { destination, navigate, isSignedIn, signInWithGoogle, signOutUser, gaps } = useKokiz();
-  const activeGapCount = gaps.filter((g) => g.status === 'active').length;
-
-  return (
-    <aside className={`kokiz-sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
-        <div>
-          <div className="font-display" style={{ fontSize: 22, fontWeight: 800, color: 'var(--ink-primary)' }}>
-            kökiz
-          </div>
-          <div style={{ fontSize: 11, color: 'var(--ink-tertiary)' }}>Yanılgıyı Teşhis Et, Onar</div>
-        </div>
-        {mobileOpen && (
-          <button type="button" className="kokiz-btn kokiz-btn-ghost" onClick={onCloseMobile} aria-label="Menüyü Kapat">
-            <X size={18} />
-          </button>
-        )}
-      </div>
-
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {NAV_ITEMS.map((item) => (
-          <button
-            key={item.dest}
-            type="button"
-            className={`kokiz-nav-btn ${destination === item.dest ? 'active' : ''}`}
-            onClick={() => {
-              navigate(item.dest);
-              onCloseMobile();
-            }}
-          >
-            {item.icon}
-            <span style={{ flex: 1 }}>{item.label}</span>
-            {item.dest === 'eksiklerim' && activeGapCount > 0 && (
-              <span
-                className="kokiz-tag"
-                style={{ background: 'var(--amber-container)', color: 'var(--amber-bright)' }}
-              >
-                {activeGapCount}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
-
-      <div style={{ borderTop: '1px solid var(--surface-outline-subtle)', paddingTop: 12 }}>
-        {isSignedIn ? (
-          <button type="button" className="kokiz-btn kokiz-btn-outline" style={{ width: '100%' }} onClick={signOutUser}>
-            <LogOut size={16} />
-            Güvenli Çıkış
-          </button>
-        ) : (
-          <button type="button" className="kokiz-btn kokiz-btn-primary" style={{ width: '100%' }} onClick={signInWithGoogle}>
-            <LogIn size={16} />
-            Google ile Giriş Yap
-          </button>
-        )}
-      </div>
-    </aside>
-  );
-};
-
-export const TopBar: React.FC<{ onOpenMobileNav: () => void }> = ({ onOpenMobileNav }) => {
-  const { destination, prefs, setThemeMode, isSignedIn } = useKokiz();
-  const title = NAV_ITEMS.find((n) => n.dest === destination)?.label ?? 'kökiz';
-
-  const cycleTheme = () => {
-    const next: KokizThemeMode =
-      prefs.themeMode === 'warm_linen' ? 'pure_black' : prefs.themeMode === 'pure_black' ? 'light' : 'warm_linen';
-    setThemeMode(next);
-  };
+  const themeIcon =
+    themeMode === 'warm_linen' ? (
+      <Palette size={20} style={{ color: 'var(--violet)' }} />
+    ) : themeMode === 'pure_black' ? (
+      <Moon size={20} style={{ color: 'var(--amber-bright)' }} />
+    ) : (
+      <Sun size={20} style={{ color: 'var(--cyan-bright)' }} />
+    );
 
   return (
     <header className="kokiz-topbar">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <button
-          type="button"
-          className="kokiz-btn kokiz-btn-outline kokiz-mobile-only"
-          onClick={onOpenMobileNav}
-          aria-label="Gezinme Menüsü"
-        >
-          <Menu size={18} />
-        </button>
-        <div>
-          <div className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>
-            {title}
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--ink-tertiary)' }}>
-            {isSignedIn ? 'Bulut Eşleme Açık' : 'Misafir Deneme Modu'}
-          </div>
+      <div className="kokiz-topbar-inner">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0, flex: 1 }}>
+          <button
+            type="button"
+            className="kokiz-icon-btn"
+            onClick={onOpenDrawer}
+            aria-label="Menüyü aç"
+            data-testid="drawer_menu_button"
+          >
+            <Menu size={22} />
+          </button>
+
+          <span
+            className={currentDestination === 'ana_menu' ? 'font-wordmark' : 'font-headline'}
+            style={{
+              fontSize: 18,
+              lineHeight: '24px',
+              fontWeight: 600,
+              color: 'var(--ink-primary)',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis'
+            }}
+          >
+            {currentDestination === 'ana_menu' ? 'kökiz' : DESTINATION_LABELS[currentDestination]}
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          <button
+            type="button"
+            className="kokiz-icon-btn"
+            onClick={onToggleTheme}
+            aria-label={`Tema değiştir: ${THEME_LABELS[themeMode]}`}
+            title={`Tema: ${THEME_LABELS[themeMode]}`}
+            data-testid="top_theme_toggle"
+          >
+            {themeIcon}
+          </button>
+
+          {isSignedIn ? (
+            <button
+              type="button"
+              onClick={onOpenProfileClick}
+              data-testid="member_status_button"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                minHeight: 40,
+                padding: '4px 10px',
+                borderRadius: 22,
+                border: '1px solid color-mix(in srgb, var(--cyan) 45%, transparent)',
+                background: 'transparent',
+                color: 'var(--cyan-bright)',
+                fontFamily: 'Nunito, sans-serif',
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: 'pointer'
+              }}
+            >
+              <ProfileAvatarCircle
+                avatarUri={avatarUri}
+                initials={memberInitials}
+                size={24}
+              />
+              <span style={{ maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {memberBadgeLabel}
+              </span>
+            </button>
+          ) : (
+            <>
+              {currentDestination !== 'ana_menu' && (
+                <button
+                  type="button"
+                  className="kokiz-icon-btn"
+                  onClick={onOpenProfileClick}
+                  aria-label="Profili aç"
+                  data-testid="top_profile_button"
+                >
+                  <ProfileAvatarCircle avatarUri={avatarUri} initials="" size={30} />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onSignUpClick}
+                className="kokiz-btn kokiz-btn-primary kokiz-btn-sm"
+                data-testid="top_sign_up_button"
+              >
+                Üye Ol
+              </button>
+              <button
+                type="button"
+                onClick={onSignInClick}
+                className="kokiz-btn kokiz-btn-outline kokiz-btn-sm"
+                data-testid="top_sign_in_button"
+              >
+                Giriş Yap
+              </button>
+            </>
+          )}
         </div>
       </div>
-
-      <button type="button" className="kokiz-btn kokiz-btn-outline" onClick={cycleTheme}>
-        <Palette size={16} />
-        <span>Tema: {THEME_LABELS[prefs.themeMode]}</span>
-      </button>
     </header>
   );
 };
 
-export const AiDisclaimerStrip: React.FC = () => (
-  <div
-    style={{
-      fontSize: 12,
-      color: 'var(--ink-tertiary)',
-      borderTop: '1px solid var(--surface-outline-subtle)',
-      paddingTop: 10,
-      marginTop: 12
-    }}
-  >
-    Yapay zekâ hata yapabilir; önerilen adımları ders kaynaklarınla doğrula. Ad, soyad ve e-posta gönderilmez.
-  </div>
-);
+function drawerIconFor(dest: KokizDestination): { icon: React.ReactNode; accent: string } {
+  switch (dest) {
+    case 'ayarlar':
+      return { icon: <Settings size={20} />, accent: 'var(--ink-secondary)' };
+    case 'ana_menu':
+      return { icon: <Home size={20} />, accent: 'var(--violet-bright)' };
+    case 'derslerim':
+      return { icon: <PieChart size={20} />, accent: 'var(--cyan-bright)' };
+    case 'profil':
+      return { icon: <User size={20} />, accent: 'var(--cyan-bright)' };
+    case 'akis':
+      return { icon: <Activity size={20} />, accent: 'var(--violet)' };
+    case 'kokiz_lab':
+      return { icon: <FlaskConical size={20} />, accent: 'var(--cyan)' };
+    case 'sahne_3d':
+      return { icon: <Box size={20} />, accent: 'var(--cyan-bright)' };
+    case 'kokiz_sohbet':
+      return { icon: <MessageSquare size={20} />, accent: 'var(--violet-bright)' };
+    case 'eksiklerim':
+      return { icon: <Target size={20} />, accent: 'var(--amber)' };
+    case 'fetih':
+      return { icon: <Zap size={20} />, accent: 'var(--amber-bright)' };
+    case 'kutuphane':
+      return { icon: <BookOpen size={20} />, accent: 'var(--cyan-bright)' };
+    case 'yardim_kvkk':
+    default:
+      return { icon: <HelpCircle size={20} />, accent: 'var(--ink-secondary)' };
+  }
+}
 
-export const GuestLimitModal: React.FC = () => {
-  const { activeGuestLimitPrompt, dismissGuestLimitPrompt, signInWithGoogle } = useKokiz();
-  if (!activeGuestLimitPrompt) return null;
-  const info = GUEST_TRIAL_FEATURES[activeGuestLimitPrompt];
+export const KokizDrawerSheet: React.FC<{
+  open: boolean;
+  currentDestination: KokizDestination;
+  isSignedIn: boolean;
+  localMember: LocalMemberProfile | null;
+  isCloudSynced: boolean;
+  activeGapCount: number;
+  onSelectDestination: (dest: KokizDestination) => void;
+  onOpenAuthSheet: () => void;
+  onClose: () => void;
+}> = ({
+  open,
+  currentDestination,
+  isSignedIn,
+  localMember,
+  isCloudSynced,
+  activeGapCount,
+  onSelectDestination,
+  onOpenAuthSheet,
+  onClose
+}) => {
+  if (!open) return null;
+
+  const memberSubLabel = localMember
+    ? `${localMember.firstName} ${localMember.lastName}`
+    : isCloudSynced
+      ? 'Bulut Üyeliği Aktif'
+      : 'Misafir Deneme Modu';
 
   return (
-    <div className="kokiz-modal-backdrop" role="dialog" aria-modal="true">
-      <div className="kokiz-modal">
-        <span className="kokiz-tag" style={{ background: 'var(--cyan-container)', color: 'var(--cyan-bright)' }}>
-          DENEYİMLENEN ARAÇ: {info.displayName}
-        </span>
-        <h2 style={{ fontSize: 22, marginTop: 12 }}>Ücretsiz deneme hakkın tamamlandı</h2>
-        <p style={{ color: 'var(--ink-secondary)', fontSize: 14, lineHeight: 1.5 }}>
-          Google hesabınla giriş yaparak Akış, Hızlı Tarama, kökiz Lab, 3D Lab, Sinaptik ve kökiz Sohbet araçlarını
-          sınırsız kullanabilir ve Android uygulamanla verilerini eşleyebilirsin.
-        </p>
-        {!isFirebaseWebConfigured && (
-          <p style={{ color: 'var(--amber-bright)', fontSize: 12 }}>
-            Not: Canlı Google girişi için web/.env dosyasında Firebase Web anahtarlarını tanımlaman gerekir.
-          </p>
-        )}
-        <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
-          <button type="button" className="kokiz-btn kokiz-btn-primary" style={{ flex: 1 }} onClick={signInWithGoogle}>
-            Google ile Giriş Yap
-          </button>
-          <button type="button" className="kokiz-btn kokiz-btn-outline" onClick={dismissGuestLimitPrompt}>
-            Kapat
+    <div
+      className="kokiz-drawer-backdrop"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Navigasyon Menüsü"
+    >
+      <aside className="kokiz-drawer" onClick={(e) => e.stopPropagation()} data-testid="kokiz_navigation_drawer">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+            <div
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 14,
+                background: 'var(--violet-container)',
+                border: '1px solid color-mix(in srgb, var(--violet) 28%, transparent)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}
+            >
+              <span
+                className="font-wordmark"
+                style={{ fontSize: 20, fontWeight: 700, color: 'var(--violet-bright)' }}
+              >
+                k
+              </span>
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div
+                className="font-wordmark"
+                style={{ fontSize: 19, fontWeight: 600, color: 'var(--ink-primary)' }}
+              >
+                kökiz
+              </div>
+              <div
+                className="font-headline"
+                style={{
+                  fontSize: 11.5,
+                  color: isSignedIn ? 'var(--cyan-bright)' : 'var(--amber-bright)',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis'
+                }}
+              >
+                {memberSubLabel}
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="kokiz-icon-btn"
+            onClick={onClose}
+            aria-label="Menüyü kapat"
+          >
+            <X size={20} style={{ color: 'var(--ink-tertiary)' }} />
           </button>
         </div>
-      </div>
+
+        <hr className="kokiz-divider" style={{ margin: '14px 0' }} />
+
+        <nav style={{ display: 'flex', flexDirection: 'column' }}>
+          {KOKIZ_DRAWER_DESTINATIONS.map((item) => {
+            const selected = currentDestination === item.id;
+            const { icon, accent } = drawerIconFor(item.id);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  onSelectDestination(item.id);
+                  onClose();
+                }}
+                className={`kokiz-drawer-item ${selected ? 'active' : ''}`}
+                data-testid={`drawer_item_${item.id}`}
+              >
+                <span
+                  style={{
+                    color: selected ? 'var(--violet-bright)' : accent,
+                    display: 'flex',
+                    flexShrink: 0
+                  }}
+                >
+                  {icon}
+                </span>
+                <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {item.label}
+                </span>
+                {item.id === 'eksiklerim' && activeGapCount > 0 && (
+                  <span
+                    className="font-headline"
+                    style={{
+                      background: 'var(--amber-container)',
+                      color: 'var(--amber-bright)',
+                      borderRadius: 10,
+                      padding: '2px 8px',
+                      fontSize: 11.5,
+                      fontWeight: 600
+                    }}
+                  >
+                    {activeGapCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <hr className="kokiz-divider" style={{ margin: '16px 0' }} />
+
+        <div
+          className="kokiz-card"
+          style={{ padding: 16, borderRadius: 18 }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Shield size={18} style={{ color: 'var(--cyan-bright)' }} />
+            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-primary)' }}>
+              {isSignedIn ? 'Sınırsız Üyelik Aktif' : 'Ücretsiz Üyelik'}
+            </span>
+          </div>
+          <p style={{ fontSize: 12, lineHeight: '18px', color: 'var(--ink-tertiary)', marginTop: 6 }}>
+            {isSignedIn
+              ? 'Tüm araçlara sınırsız erişimin açık. Yapay zekâya kişisel adın ve e-postan asla gönderilmez.'
+              : 'Misafir olarak her aracı 1 kez deneyebilir, ücretsiz üye olarak sınırsız devam edebilirsin.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenAuthSheet();
+            }}
+            className="kokiz-btn kokiz-btn-outline"
+            style={{
+              width: '100%',
+              marginTop: 12,
+              borderColor: 'color-mix(in srgb, var(--violet) 50%, transparent)'
+            }}
+            data-testid="drawer_auth_button"
+          >
+            {isSignedIn ? (
+              <LogOut size={18} style={{ color: 'var(--violet-bright)' }} />
+            ) : (
+              <LogIn size={18} style={{ color: 'var(--violet-bright)' }} />
+            )}
+            <span>{isSignedIn ? 'Hesap ve Güvenli Çıkış' : 'Üye Ol / Giriş Yap'}</span>
+          </button>
+        </div>
+      </aside>
     </div>
   );
 };
 
-const CHART_PALETTE = ['var(--violet)', 'var(--cyan)', 'var(--amber)', 'var(--success)', 'var(--danger)'];
+export const KokizAuthSheet: React.FC<{
+  open: boolean;
+  initialTab: AuthSheetTab;
+  isSignedIn: boolean;
+  localMember: LocalMemberProfile | null;
+  isCloudSynced: boolean;
+  firebaseConfigured: boolean;
+  avatarUri: string | null;
+  memberInitials: string;
+  isLoading: boolean;
+  errorMessage: string | null;
+  rememberMe: boolean;
+  onRememberMeChange: (val: boolean) => void;
+  onDismiss: () => void;
+  onRegisterLocal: (params: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    password: string;
+    ageRaw: string;
+    schoolName: string;
+    educationLevel: EducationLevel;
+    kvkkAccepted: boolean;
+    universityDepartment: string;
+  }) => Promise<void>;
+  onLoginLocal: (email: string, password: string, remember?: boolean) => Promise<void>;
+  onGoogleSignIn: () => Promise<void>;
+  onSignOut: () => Promise<void>;
+  onOpenProfile: () => void;
+  onOpenLegalDocument: (doc: LegalDocumentType) => void;
+  onClearError: () => void;
+}> = ({
+  open,
+  initialTab,
+  isSignedIn,
+  localMember,
+  isCloudSynced,
+  firebaseConfigured,
+  avatarUri,
+  memberInitials,
+  isLoading,
+  errorMessage,
+  rememberMe,
+  onRememberMeChange,
+  onDismiss,
+  onRegisterLocal,
+  onLoginLocal,
+  onGoogleSignIn,
+  onSignOut,
+  onOpenProfile,
+  onOpenLegalDocument,
+  onClearError
+}) => {
+  const [activeTab, setActiveTab] = useState<AuthSheetTab>(initialTab);
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [ageRaw, setAgeRaw] = useState('');
+  const [schoolName, setSchoolName] = useState('');
+  const [universityDepartment, setUniversityDepartment] = useState('');
+  const [educationLevel, setEducationLevel] = useState<EducationLevel>('lise');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [kvkkChecked, setKvkkChecked] = useState(false);
 
-export const StudyPieChart: React.FC<{ subjects: UserSubject[] }> = ({ subjects }) => {
-  const active = subjects.filter((s) => s.studyHours > 0);
-  const total = active.reduce((sum, s) => sum + s.studyHours, 0);
+  React.useEffect(() => {
+    if (open) {
+      setActiveTab(initialTab);
+    }
+  }, [open, initialTab]);
 
-  if (total <= 0) {
-    return (
-      <div className="kokiz-card-muted" style={{ textAlign: 'center', padding: 24 }}>
-        <div className="font-display" style={{ fontSize: 24, fontWeight: 700 }}>
-          0,0 sa
-        </div>
-        <div style={{ fontSize: 13, color: 'var(--ink-tertiary)', marginTop: 4 }}>
-          Henüz çalışma süresi kaydedilmedi. Akış, Lab veya Derslerim üzerinden süre ekledikçe grafik güncellenir.
-        </div>
-      </div>
-    );
-  }
-
-  let cumulative = 0;
-  const size = 160;
-  const cx = 80;
-  const cy = 80;
-  const r = 60;
-  const circumference = 2 * Math.PI * r;
+  if (!open) return null;
 
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 24 }}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-label="Ders Çalışma Dağılımı">
-        <circle cx={cx} cy={cy} r={r} fill="none" stroke="var(--surface-outline-subtle)" strokeWidth={22} />
-        {active.map((sub) => {
-          const frac = sub.studyHours / total;
-          const dash = frac * circumference;
-          const offset = -cumulative * circumference;
-          cumulative += frac;
-          return (
-            <circle
-              key={sub.id}
-              cx={cx}
-              cy={cy}
-              r={r}
-              fill="none"
-              stroke={CHART_PALETTE[sub.colorIndex % CHART_PALETTE.length]}
-              strokeWidth={22}
-              strokeDasharray={`${dash} ${circumference - dash}`}
-              strokeDashoffset={offset}
-              transform={`rotate(-90 ${cx} ${cy})`}
-            />
-          );
-        })}
-        <text x={cx} y={cy - 4} textAnchor="middle" fill="var(--ink-primary)" fontSize="18" fontWeight="700">
-          {total.toFixed(1).replace('.', ',')} sa
-        </text>
-        <text x={cx} y={cy + 14} textAnchor="middle" fill="var(--ink-tertiary)" fontSize="11">
-          Toplam
-        </text>
-      </svg>
+    <div className="kokiz-sheet-backdrop" onClick={onDismiss} role="dialog" aria-modal="true">
+      <div className="kokiz-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="kokiz-sheet-handle" />
 
-      <div style={{ flex: 1, minWidth: 200, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {active.map((sub) => {
-          const pct = Math.round((sub.studyHours / total) * 100);
-          return (
-            <div key={sub.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13 }}>
+        {isSignedIn ? (
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+              <ProfileAvatarCircle
+                avatarUri={avatarUri}
+                initials={memberInitials}
+                size={52}
+              />
+              <div>
+                <h2 style={{ fontSize: 19, fontWeight: 600, color: 'var(--ink-primary)' }}>
+                  {localMember ? `${localMember.firstName} ${localMember.lastName}` : 'kökiz Bulut Üyesi'}
+                </h2>
+                {localMember && (
+                  <>
+                    <div className="font-headline" style={{ fontSize: 12, color: 'var(--cyan-bright)', marginTop: 2 }}>
+                      {EDUCATION_LEVEL_LABELS[localMember.educationLevel]} • {localMember.age} yaş
+                    </div>
+                    {localMember.schoolName && (
+                      <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                        {localMember.schoolName}
+                      </div>
+                    )}
+                  </>
+                )}
+                <div className="font-headline" style={{ fontSize: 11.5, color: 'var(--ink-tertiary)' }}>
+                  {localMember?.maskedEmail || 'Google ile doğrulanmış oturum'}
+                </div>
+              </div>
+            </div>
+
+            <div className="kokiz-card" style={{ marginTop: 16, padding: 16, borderRadius: 16 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <ShieldCheck size={18} style={{ color: 'var(--success)' }} />
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-primary)' }}>
+                  {localMember
+                    ? 'Yerel Bireysel Üyelik (PBKDF2-SHA256)'
+                    : 'Bulut Senkronizasyonu Aktif'}
+                </span>
+              </div>
+              <p style={{ fontSize: 12, lineHeight: '18px', color: 'var(--ink-secondary)', marginTop: 6 }}>
+                Akış, kökiz Lab, 3D Lab, kökiz Sohbet ve Sinaptik modüllerine sınırsız erişimin açık.
+                Yapay zekâya gönderilen hiçbir analiz isteğine adın, soyadın, okul adın veya e-posta
+                adresin dahil edilmez.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                onDismiss();
+                onOpenProfile();
+              }}
+              className="kokiz-btn kokiz-btn-outline"
+              style={{
+                width: '100%',
+                marginTop: 12,
+                borderColor: 'color-mix(in srgb, var(--cyan) 50%, transparent)'
+              }}
+            >
+              <User size={18} style={{ color: 'var(--cyan-bright)' }} />
+              <span>Profil, Ders Durumu ve Programı Aç</span>
+            </button>
+
+            {localMember && !isCloudSynced && firebaseConfigured && (
+              <button
+                type="button"
+                disabled={isLoading}
+                onClick={() => void onGoogleSignIn()}
+                className="kokiz-btn kokiz-btn-outline"
+                style={{ width: '100%', marginTop: 10 }}
+              >
+                İsteğe Bağlı: Google ile Buluta Yedekle
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => void onSignOut()}
+              className="kokiz-btn kokiz-btn-danger"
+              style={{ width: '100%', marginTop: 14 }}
+              data-testid="sheet_sign_out_button"
+            >
+              <LogOut size={18} />
+              <span>Güvenli Çıkış</span>
+            </button>
+          </div>
+        ) : (
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 14,
+                  background: 'var(--violet-container)',
+                  color: 'var(--violet-bright)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0
+                }}
+              >
+                {activeTab === 'register' ? <UserPlus size={22} /> : <LogIn size={22} />}
+              </div>
+              <div>
+                <h2 style={{ fontSize: 19, fontWeight: 600, color: 'var(--ink-primary)' }}>
+                  {activeTab === 'register' ? "kökiz'e Ücretsiz Katıl" : 'Hesabına Giriş Yap'}
+                </h2>
+                <div className="font-headline" style={{ fontSize: 11.5, color: 'var(--cyan-bright)' }}>
+                  Sınırsız öğrenme • Anonim yapay zekâ koruması
+                </div>
+              </div>
+            </div>
+
+            <div className="kokiz-segmented" style={{ marginTop: 16 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('register');
+                  onClearError();
+                }}
+                className={`kokiz-segmented-btn ${activeTab === 'register' ? 'active' : ''}`}
+                data-testid="auth_tab_register"
+              >
+                Üye Ol
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('login');
+                  onClearError();
+                }}
+                className={`kokiz-segmented-btn ${activeTab === 'login' ? 'active' : ''}`}
+                data-testid="auth_tab_login"
+              >
+                Giriş Yap
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 16 }}>
+              {activeTab === 'register' && (
+                <>
+                  <div className="kokiz-grid-2">
+                    <input
+                      className="kokiz-input"
+                      placeholder="Ad"
+                      value={firstName}
+                      onChange={(e) => {
+                        setFirstName(e.target.value.slice(0, 40));
+                        onClearError();
+                      }}
+                      data-testid="auth_first_name_input"
+                    />
+                    <input
+                      className="kokiz-input"
+                      placeholder="Soyad"
+                      value={lastName}
+                      onChange={(e) => {
+                        setLastName(e.target.value.slice(0, 40));
+                        onClearError();
+                      }}
+                      data-testid="auth_last_name_input"
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <input
+                      className="kokiz-input"
+                      style={{ width: 92 }}
+                      placeholder="Yaş"
+                      inputMode="numeric"
+                      value={ageRaw}
+                      onChange={(e) => {
+                        setAgeRaw(e.target.value.replace(/\D/g, '').slice(0, 2));
+                        onClearError();
+                      }}
+                      data-testid="auth_age_input"
+                    />
+                    <div style={{ flex: 1, minWidth: 180 }}>
+                      <div className="font-headline" style={{ fontSize: 11.5, color: 'var(--ink-tertiary)', marginBottom: 4 }}>
+                        Eğitim Kademesi
+                      </div>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        {(['lise', 'universite'] as EducationLevel[]).map((lvl) => (
+                          <button
+                            key={lvl}
+                            type="button"
+                            onClick={() => {
+                              setEducationLevel(lvl);
+                              onClearError();
+                            }}
+                            className={`kokiz-chip ${educationLevel === lvl ? 'cyan-selected' : ''}`}
+                          >
+                            {EDUCATION_LEVEL_LABELS[lvl]}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ position: 'relative' }}>
+                    <School
+                      size={16}
+                      style={{
+                        position: 'absolute',
+                        left: 14,
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        color: 'var(--ink-tertiary)'
+                      }}
+                    />
+                    <input
+                      className="kokiz-input"
+                      style={{ paddingLeft: 38 }}
+                      placeholder={
+                        educationLevel === 'lise'
+                          ? 'Okul Adı (Örn: Atatürk Anadolu Lisesi)'
+                          : 'Okul Adı (Örn: İstanbul Teknik Üniversitesi)'
+                      }
+                      value={schoolName}
+                      onChange={(e) => {
+                        setSchoolName(e.target.value.slice(0, 80));
+                        onClearError();
+                      }}
+                      data-testid="auth_school_name_input"
+                    />
+                  </div>
+
+                  {educationLevel === 'universite' && (
+                    <input
+                      className="kokiz-input"
+                      placeholder="Bölüm (Örn: Bilgisayar Mühendisliği)"
+                      value={universityDepartment}
+                      onChange={(e) => {
+                        setUniversityDepartment(e.target.value.slice(0, 80));
+                        onClearError();
+                      }}
+                      data-testid="auth_department_input"
+                    />
+                  )}
+                </>
+              )}
+
+              <input
+                className="kokiz-input"
+                type="email"
+                placeholder="E-posta adresi"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value.slice(0, 120));
+                  onClearError();
+                }}
+                data-testid="auth_email_input"
+              />
+
+              <div>
+                <div style={{ position: 'relative' }}>
+                  <input
+                    className="kokiz-input"
+                    style={{ paddingRight: 48 }}
+                    type={passwordVisible ? 'text' : 'password'}
+                    placeholder="Şifre"
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value.slice(0, 72));
+                      onClearError();
+                    }}
+                    data-testid="auth_password_input"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setPasswordVisible((v) => !v)}
+                    aria-label={passwordVisible ? 'Şifreyi gizle' : 'Şifreyi göster'}
+                    style={{
+                      position: 'absolute',
+                      right: 4,
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      width: 40,
+                      height: 40,
+                      border: 'none',
+                      background: 'transparent',
+                      color: 'var(--ink-tertiary)',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                  >
+                    {passwordVisible ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+                {activeTab === 'register' && (
+                  <p style={{ fontSize: 11.5, color: 'var(--ink-tertiary)', marginTop: 4 }}>
+                    En az 8 karakter, bir harf ve bir rakam. Şifren yerel olarak tuzlanıp özetlenir.
+                  </p>
+                )}
+              </div>
+
+              {/* Beni Hatırla Checkbox */}
+              <button
+                type="button"
+                onClick={() => onRememberMeChange(!rememberMe)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '8px 12px',
+                  borderRadius: 12,
+                  border: '1px solid var(--surface-outline-subtle)',
+                  background: 'var(--surface-card)',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  color: 'var(--ink-primary)'
+                }}
+                data-testid="auth_remember_me_toggle"
+              >
                 <span
                   style={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: 999,
-                    background: CHART_PALETTE[sub.colorIndex % CHART_PALETTE.length]
+                    width: 20,
+                    height: 20,
+                    borderRadius: 6,
+                    border: `1.5px solid ${rememberMe ? 'var(--violet)' : 'var(--ink-tertiary)'}`,
+                    background: rememberMe ? 'var(--violet)' : 'transparent',
+                    color: '#ffffff',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0
                   }}
-                />
-                <span>{sub.name}</span>
+                >
+                  {rememberMe && <Check size={13} />}
+                </span>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 600 }}>Beni Hatırla</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--ink-tertiary)' }}>
+                    Oturumunu tarayıcı yeniden açıldığında da aktif tutar.
+                  </div>
+                </div>
+              </button>
+
+              {activeTab === 'register' && (
+                <>
+                  <div
+                    className="kokiz-card"
+                    style={{
+                      padding: 12,
+                      borderRadius: 14,
+                      borderColor: kvkkChecked
+                        ? 'color-mix(in srgb, var(--violet) 55%, transparent)'
+                        : 'var(--surface-outline)',
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: 10
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={kvkkChecked}
+                      onChange={(e) => {
+                        setKvkkChecked(e.target.checked);
+                        onClearError();
+                      }}
+                      aria-label="KVKK Aydınlatma Metni ve Açık Rıza Onayı"
+                      style={{
+                        width: 20,
+                        height: 20,
+                        marginTop: 2,
+                        accentColor: 'var(--violet)',
+                        cursor: 'pointer',
+                        flexShrink: 0
+                      }}
+                      data-testid="auth_kvkk_checkbox"
+                    />
+                    <div style={{ flex: 1 }}>
+                      <button
+                        type="button"
+                        onClick={() => onOpenLegalDocument('kvkk_aydinlatma')}
+                        style={{
+                          padding: 0,
+                          border: 'none',
+                          background: 'transparent',
+                          color: 'var(--cyan-bright)',
+                          textDecoration: 'underline',
+                          fontSize: 13,
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          textAlign: 'left'
+                        }}
+                      >
+                        KVKK Aydınlatma Metni ve Açık Rıza Onayı
+                      </button>
+                      <p style={{ fontSize: 12, lineHeight: '17px', color: 'var(--ink-secondary)', marginTop: 3 }}>
+                        Okudum, anladım ve kabul ediyorum. Adım ve soyadım yapay zekâ isteklerine
+                        gönderilmeden anonim analiz yapılmasına açık rıza veriyorum.
+                      </p>
+                    </div>
+                  </div>
+                  <AiTransparencyBadge compact />
+                </>
+              )}
+
+              {errorMessage && (
+                <div
+                  style={{
+                    background: 'var(--danger-container)',
+                    border: '1px solid color-mix(in srgb, var(--danger) 50%, transparent)',
+                    borderRadius: 12,
+                    padding: 12,
+                    fontSize: 12,
+                    color: 'var(--ink-primary)'
+                  }}
+                >
+                  {errorMessage}
+                </div>
+              )}
+
+              <button
+                type="button"
+                disabled={isLoading}
+                onClick={() => {
+                  if (activeTab === 'register') {
+                    void onRegisterLocal({
+                      firstName,
+                      lastName,
+                      email,
+                      password,
+                      ageRaw,
+                      schoolName,
+                      educationLevel,
+                      kvkkAccepted: kvkkChecked,
+                      universityDepartment
+                    });
+                  } else {
+                    void onLoginLocal(email, password, rememberMe);
+                  }
+                }}
+                className="kokiz-btn kokiz-btn-primary kokiz-btn-lg"
+                style={{ width: '100%' }}
+                data-testid="auth_primary_submit_button"
+              >
+                {isLoading ? (
+                  <span className="kokiz-spinner" />
+                ) : (
+                  <>
+                    {activeTab === 'register' ? <Lock size={18} /> : <LogIn size={18} />}
+                    <span>{activeTab === 'register' ? 'Ücretsiz Hesap Oluştur' : 'Giriş Yap'}</span>
+                  </>
+                )}
+              </button>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '2px 0' }}>
+                <hr className="kokiz-divider" style={{ flex: 1 }} />
+                <span className="font-headline" style={{ fontSize: 11.5, color: 'var(--ink-tertiary)' }}>
+                  veya
+                </span>
+                <hr className="kokiz-divider" style={{ flex: 1 }} />
               </div>
-              <span className="font-mono" style={{ color: 'var(--ink-secondary)' }}>
-                {sub.studyHours.toFixed(1).replace('.', ',')} sa (%{pct})
-              </span>
+
+              <button
+                type="button"
+                disabled={isLoading}
+                onClick={() => void onGoogleSignIn()}
+                className="kokiz-btn kokiz-btn-outline"
+                style={{ width: '100%' }}
+                data-testid="google_sign_in_button"
+              >
+                Google ile Devam Et
+              </button>
+              {!firebaseConfigured && (
+                <p style={{ fontSize: 11.5, color: 'var(--ink-tertiary)', textAlign: 'center' }}>
+                  Not: Bulut senkronizasyonu (Google ile Bağlan) için Firebase ortam değişkenleri yoksa yerel PBKDF2 üyeliği ve misafir modu tam olarak çalışır.
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={onDismiss}
+                className="kokiz-btn kokiz-btn-ghost"
+                style={{ width: '100%' }}
+              >
+                Misafir Olarak 1 Kez Dene
+              </button>
             </div>
-          );
-        })}
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="kokiz-btn kokiz-btn-ghost"
+          style={{ width: '100%', marginTop: 4 }}
+        >
+          Kapat
+        </button>
       </div>
     </div>
   );

@@ -14,6 +14,61 @@ import { getFirebaseApp } from './firebase';
 import { anonymizeForAi, AnonymousMemberTokens } from './security';
 
 const AI_MODEL = 'gemini-2.5-flash-lite';
+const SESSION_API_KEY_STORAGE = 'kokiz_session_gemini_api_key';
+let inMemorySessionApiKey = '';
+
+export function getSessionGeminiApiKey(): string {
+  if (typeof window !== 'undefined') {
+    try {
+      const stored = window.sessionStorage.getItem(SESSION_API_KEY_STORAGE);
+      if (stored && stored.trim()) {
+        return stored.trim();
+      }
+    } catch {
+      // Fallback to in-memory key when sessionStorage is blocked
+    }
+  }
+  return inMemorySessionApiKey;
+}
+
+export function setSessionGeminiApiKey(rawKey: string): boolean {
+  const cleaned = rawKey.trim();
+  if (!cleaned) {
+    clearSessionGeminiApiKey();
+    return false;
+  }
+  inMemorySessionApiKey = cleaned;
+  if (typeof window !== 'undefined') {
+    try {
+      window.sessionStorage.setItem(SESSION_API_KEY_STORAGE, cleaned);
+    } catch {
+      // In-memory key remains active for this session
+    }
+  }
+  return true;
+}
+
+export function clearSessionGeminiApiKey(): void {
+  inMemorySessionApiKey = '';
+  if (typeof window !== 'undefined') {
+    try {
+      window.sessionStorage.removeItem(SESSION_API_KEY_STORAGE);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+}
+
+export function hasSessionGeminiApiKey(): boolean {
+  return getSessionGeminiApiKey().length > 0;
+}
+
+export function getMaskedSessionGeminiApiKey(): string {
+  const key = getSessionGeminiApiKey();
+  if (!key) return '';
+  if (key.length <= 8) return '••••••••';
+  return `${key.slice(0, 4)}••••${key.slice(-4)}`;
+}
 
 function getAiModel(systemInstruction?: string) {
   const app = getFirebaseApp();
@@ -24,6 +79,53 @@ function getAiModel(systemInstruction?: string) {
       model: AI_MODEL,
       ...(systemInstruction ? { systemInstruction } : {})
     });
+  } catch {
+    return null;
+  }
+}
+
+async function generateWithModelOrSessionKey(
+  systemInstruction: string,
+  prompt: string
+): Promise<string | null> {
+  const model = getAiModel(systemInstruction);
+  if (model) {
+    try {
+      const res = await model.generateContent(prompt);
+      const text = res.response.text().trim();
+      if (text) return text;
+    } catch {
+      // Fall through to session key or local demo fallback
+    }
+  }
+
+  const sessionKey = getSessionGeminiApiKey();
+  if (!sessionKey || typeof fetch !== 'function') return null;
+
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': sessionKey
+        },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+          contents: [{ role: 'user', parts: [{ text: prompt }] }]
+        })
+      }
+    );
+    if (!response.ok) return null;
+    const data = (await response.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const text = data.candidates?.[0]?.content?.parts
+      ?.map((p) => p.text || '')
+      .join('')
+      .trim();
+    return text || null;
   } catch {
     return null;
   }
@@ -49,44 +151,39 @@ export async function diagnoseFlowAnswerAi(
 ): Promise<AiDiagnosisResult> {
   const cleanReasoning = anonymizeForAi(rawReasoning, member);
   const chosenText = question.options[selectedOptionIndex] || 'Belirtilmedi';
-  const model = getAiModel(
-    "Sen 'kökiz' bilişsel teşhis motorusun. Öğrencinin yanlış cevabını adlandır, bilişsel tetikleyicisini bul, karşı örnek ver ve 3 adımlı onarım planı üret. Yanıtı yalnızca geçerli JSON olarak ver; emoji kullanma, kişisel veri isteme."
-  );
+  const systemInstruction =
+    "Sen 'kökiz' bilişsel teşhis motorusun. Öğrencinin yanlış cevabını adlandır, bilişsel tetikleyicisini bul, karşı örnek ver ve 3 adımlı onarım planı üret. Yanıtı yalnızca geçerli JSON olarak ver; emoji kullanma, kişisel veri isteme.";
+  const prompt = [
+    `Konu: ${question.topic} (${question.subject})`,
+    `Soru: ${question.question}`,
+    `Seçilen yanlış şık: ${chosenText}`,
+    `Doğru şık: ${question.options[question.answer] ?? ''}`,
+    `Öğrenci açıklaması: ${cleanReasoning || 'Belirtilmedi'}`,
+    `JSON şeması: {"misconceptionName": string, "cognitiveTrigger": string, "counterExample": string, "repairSteps": [string, string, string], "confidenceNote": string}`
+  ].join('\n');
 
-  if (model) {
-    try {
-      const prompt = [
-        `Konu: ${question.topic} (${question.subject})`,
-        `Soru: ${question.question}`,
-        `Seçilen yanlış şık: ${chosenText}`,
-        `Doğru şık: ${question.options[question.answer] ?? ''}`,
-        `Öğrenci açıklaması: ${cleanReasoning || 'Belirtilmedi'}`,
-        `JSON şeması: {"misconceptionName": string, "cognitiveTrigger": string, "counterExample": string, "repairSteps": [string, string, string], "confidenceNote": string}`
-      ].join('\n');
-      const res = await model.generateContent(prompt);
-      const parsed = extractJsonObject(res.response.text());
-      if (parsed && typeof parsed.misconceptionName === 'string') {
-        const steps = Array.isArray(parsed.repairSteps)
-          ? parsed.repairSteps.map((s) => String(s)).slice(0, 3)
-          : [];
-        return {
-          misconceptionName: parsed.misconceptionName,
-          cognitiveTrigger: String(parsed.cognitiveTrigger || question.rootHint),
-          counterExample: String(parsed.counterExample || question.learningOutcome),
-          repairSteps:
-            steps.length > 0
-              ? steps
-              : [
-                  '1. Kavramın geçerlilik koşulunu baştan yaz.',
-                  '2. Seçtiğin şıktaki gizli varsayımı kontrol et.',
-                  '3. Karşı örnekle doğrulama yap.'
-                ],
-          confidenceNote: String(parsed.confidenceNote || 'Yapay zekâ hata yapabilir; çözümü adımlarla doğrula.'),
-          isLocalFallback: false
-        };
-      }
-    } catch {
-      // Fallback below
+  const rawText = await generateWithModelOrSessionKey(systemInstruction, prompt);
+  if (rawText) {
+    const parsed = extractJsonObject(rawText);
+    if (parsed && typeof parsed.misconceptionName === 'string') {
+      const steps = Array.isArray(parsed.repairSteps)
+        ? parsed.repairSteps.map((s) => String(s)).slice(0, 3)
+        : [];
+      return {
+        misconceptionName: parsed.misconceptionName,
+        cognitiveTrigger: String(parsed.cognitiveTrigger || question.rootHint),
+        counterExample: String(parsed.counterExample || question.learningOutcome),
+        repairSteps:
+          steps.length > 0
+            ? steps
+            : [
+                '1. Kavramın geçerlilik koşulunu baştan yaz.',
+                '2. Seçtiğin şıktaki gizli varsayımı kontrol et.',
+                '3. Karşı örnekle doğrulama yap.'
+              ],
+        confidenceNote: String(parsed.confidenceNote || 'Yapay zekâ hata yapabilir; çözümü adımlarla doğrula.'),
+        isLocalFallback: false
+      };
     }
   }
 
@@ -112,43 +209,38 @@ export async function generateLabScenarioAi(
   member?: AnonymousMemberTokens | null
 ): Promise<DynamicLabScenario> {
   const cleanTopic = anonymizeForAi(rawTopic, member) || 'Türev ve Mutlak Maksimum/Minimum';
-  const model = getAiModel(
-    "Sen 'kökiz Lab' senaryo üreticisisin. Sadece Türkçe ve geçerli JSON döndür, emoji kullanma."
-  );
+  const systemInstruction =
+    "Sen 'kökiz Lab' senaryo üreticisisin. Sadece Türkçe ve geçerli JSON döndür, emoji kullanma.";
+  const prompt = [
+    `Mod: ${mode} | Kademe: ${educationLevel}`,
+    `Konu: "${cleanTopic}"`,
+    `JSON şeması: {"subject": string, "topic": string, "question": string, "solutionSteps": [string, string, string, string], "rootHint": string, "learningOutcome": string}`
+  ].join('\n');
 
-  if (model) {
-    try {
-      const prompt = [
-        `Mod: ${mode} | Kademe: ${educationLevel}`,
-        `Konu: "${cleanTopic}"`,
-        `JSON şeması: {"subject": string, "topic": string, "question": string, "solutionSteps": [string, string, string, string], "rootHint": string, "learningOutcome": string}`
-      ].join('\n');
-      const res = await model.generateContent(prompt);
-      const parsed = extractJsonObject(res.response.text());
-      if (parsed && typeof parsed.question === 'string') {
-        const steps = Array.isArray(parsed.solutionSteps)
-          ? parsed.solutionSteps.map((s) => String(s)).filter(Boolean)
-          : [];
-        return {
-          id: `lab_${crypto.randomUUID().slice(0, 8)}`,
-          subject: String(parsed.subject || inferSubject(cleanTopic)),
-          topic: String(parsed.topic || cleanTopic),
-          question: parsed.question,
-          solutionSteps:
-            steps.length > 0
-              ? steps
-              : [
-                  `1. ${cleanTopic} temel varsayımını belirle.`,
-                  '2. Sınır veya kırılma adımını incele.',
-                  '3. Karşı örnekle doğruluğu test et.'
-                ],
-          rootHint: String(parsed.rootHint || `${cleanTopic} için ön koşulları baştan denetle.`),
-          learningOutcome: String(parsed.learningOutcome || `${cleanTopic} akıl yürütmesini doğru kurar.`),
-          isAiGenerated: true
-        };
-      }
-    } catch {
-      // Fallback below
+  const rawText = await generateWithModelOrSessionKey(systemInstruction, prompt);
+  if (rawText) {
+    const parsed = extractJsonObject(rawText);
+    if (parsed && typeof parsed.question === 'string') {
+      const steps = Array.isArray(parsed.solutionSteps)
+        ? parsed.solutionSteps.map((s) => String(s)).filter(Boolean)
+        : [];
+      return {
+        id: `lab_${crypto.randomUUID().slice(0, 8)}`,
+        subject: String(parsed.subject || inferSubject(cleanTopic)),
+        topic: String(parsed.topic || cleanTopic),
+        question: parsed.question,
+        solutionSteps:
+          steps.length > 0
+            ? steps
+            : [
+                `1. ${cleanTopic} temel varsayımını belirle.`,
+                '2. Sınır veya kırılma adımını incele.',
+                '3. Karşı örnekle doğruluğu test et.'
+              ],
+        rootHint: String(parsed.rootHint || `${cleanTopic} için ön koşulları baştan denetle.`),
+        learningOutcome: String(parsed.learningOutcome || `${cleanTopic} akıl yürütmesini doğru kurar.`),
+        isAiGenerated: true
+      };
     }
   }
 
@@ -177,40 +269,36 @@ export async function generateAkisQuestionBatchAi(
   member?: AnonymousMemberTokens | null
 ): Promise<{ questions: QuestionCard[]; isFallback: boolean }> {
   const cleanScope = anonymizeForAi(rawScope, member) || 'Matematik ve Fizik';
-  const model = getAiModel(
-    "Sen 'kökiz' soru yazarısın. Kavram yanılgılarını ölçen çoktan seçmeli Türkçe sorular üret. Sadece JSON döndür, emoji kullanma."
-  );
+  const systemInstruction =
+    "Sen 'kökiz' soru yazarısın. Kavram yanılgılarını ölçen çoktan seçmeli Türkçe sorular üret. Sadece JSON döndür, emoji kullanma.";
+  const prompt = [
+    `Kapsam: "${cleanScope}" | Kademe: ${educationLevel} | Adet: ${count} | Tur: ${batchIndex}`,
+    `JSON şeması: {"questions": [{"topic": string, "subject": string, "difficulty": string, "question": string, "options": [string, string, string, string], "answer": number, "rootHint": string, "learningOutcome": string}]}`
+  ].join('\n');
 
-  if (model) {
-    try {
-      const prompt = [
-        `Kapsam: "${cleanScope}" | Kademe: ${educationLevel} | Adet: ${count} | Tur: ${batchIndex}`,
-        `JSON şeması: {"questions": [{"topic": string, "subject": string, "difficulty": string, "question": string, "options": [string, string, string, string], "answer": number, "rootHint": string, "learningOutcome": string}]}`
-      ].join('\n');
-      const res = await model.generateContent(prompt);
-      const parsed = extractJsonObject(res.response.text());
-      if (parsed && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
-        const mapped: QuestionCard[] = parsed.questions.slice(0, count).map((item, idx) => {
-          const obj = item as Record<string, unknown>;
-          const options = Array.isArray(obj.options) ? obj.options.map((o) => String(o)).slice(0, 4) : [];
-          return {
-            id: `ai_q_${batchIndex}_${idx}_${crypto.randomUUID().slice(0, 6)}`,
-            topic: String(obj.topic || cleanScope),
-            subject: String(obj.subject || inferSubject(cleanScope)),
-            difficulty: String(obj.difficulty || (educationLevel === 'lise' ? 'Lise' : 'Üniversite')),
-            question: String(obj.question || ''),
-            options: options.length === 4 ? options : ['Seçenek A', 'Seçenek B', 'Seçenek C', 'Seçenek D'],
-            answer: Math.min(3, Math.max(0, Number(obj.answer) || 0)),
-            rootHint: String(obj.rootHint || 'Temel tanım ve sınır koşullarını kontrol et.'),
-            learningOutcome: String(obj.learningOutcome || `${cleanScope} kavramını doğru uygular.`),
-            optionDiagnostics: {},
-            solutionSteps: []
-          };
-        });
-        return { questions: mapped.filter((q) => q.question.length > 8), isFallback: false };
-      }
-    } catch {
-      // Fallback below
+  const rawText = await generateWithModelOrSessionKey(systemInstruction, prompt);
+  if (rawText) {
+    const parsed = extractJsonObject(rawText);
+    if (parsed && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
+      const mapped: QuestionCard[] = parsed.questions.slice(0, count).map((item, idx) => {
+        const obj = item as Record<string, unknown>;
+        const options = Array.isArray(obj.options) ? obj.options.map((o) => String(o)).slice(0, 4) : [];
+        return {
+          id: `ai_q_${batchIndex}_${idx}_${crypto.randomUUID().slice(0, 6)}`,
+          topic: String(obj.topic || cleanScope),
+          subject: String(obj.subject || inferSubject(cleanScope)),
+          difficulty: String(obj.difficulty || (educationLevel === 'lise' ? 'Lise' : 'Üniversite')),
+          question: String(obj.question || ''),
+          options: options.length === 4 ? options : ['Seçenek A', 'Seçenek B', 'Seçenek C', 'Seçenek D'],
+          answer: Math.min(3, Math.max(0, Number(obj.answer) || 0)),
+          rootHint: String(obj.rootHint || 'Temel tanım ve sınır koşullarını kontrol et.'),
+          learningOutcome: String(obj.learningOutcome || `${cleanScope} kavramını doğru uygular.`),
+          optionDiagnostics: {},
+          solutionSteps: []
+        };
+      });
+      const valid = mapped.filter((q) => q.question.length > 8);
+      if (valid.length > 0) return { questions: valid, isFallback: false };
     }
   }
 
@@ -240,34 +328,29 @@ export async function generateSinaptikQuestionAi(
 ): Promise<SinaptikQuestion> {
   const cleanArea = anonymizeForAi(area, member) || 'Genel Kültür';
   const cleanDept = anonymizeForAi(department, member);
-  const model = getAiModel(
-    "Sen 'kökiz Sinaptik' soru motorusun. Hızlı yanıtlanabilir, kavram yanılgısı içeren 1 Türkçe çoktan seçmeli soru üret. Yalnızca JSON döndür, emoji kullanma."
-  );
+  const systemInstruction =
+    "Sen 'kökiz Sinaptik' soru motorusun. Hızlı yanıtlanabilir, kavram yanılgısı içeren 1 Türkçe çoktan seçmeli soru üret. Yalnızca JSON döndür, emoji kullanma.";
+  const prompt = [
+    `Alan: ${cleanArea} | Kademe: ${level} | Bölüm: ${cleanDept || 'Genel'} | Soru #${questionNumber}`,
+    `JSON: {"question": string, "options": [string, string, string, string], "correctIndex": number, "misconceptionName": string, "rootHint": string, "learningOutcome": string}`
+  ].join('\n');
 
-  if (model) {
-    try {
-      const prompt = [
-        `Alan: ${cleanArea} | Kademe: ${level} | Bölüm: ${cleanDept || 'Genel'} | Soru #${questionNumber}`,
-        `JSON: {"question": string, "options": [string, string, string, string], "correctIndex": number, "misconceptionName": string, "rootHint": string, "learningOutcome": string}`
-      ].join('\n');
-      const res = await model.generateContent(prompt);
-      const parsed = extractJsonObject(res.response.text());
-      if (parsed && typeof parsed.question === 'string' && Array.isArray(parsed.options)) {
-        return {
-          id: `syn_${questionNumber}_${crypto.randomUUID().slice(0, 6)}`,
-          area: cleanArea,
-          educationLevel: level,
-          question: parsed.question,
-          options: parsed.options.map((o) => String(o)).slice(0, 4),
-          correctIndex: Math.min(3, Math.max(0, Number(parsed.correctIndex) || 0)),
-          misconceptionName: String(parsed.misconceptionName || `${cleanArea} Kavram Yanılgısı`),
-          rootHint: String(parsed.rootHint || 'Temel ilkeyi doğrudan uygula.'),
-          learningOutcome: String(parsed.learningOutcome || `${cleanArea} kazanımını pekiştirir.`),
-          isAiGenerated: true
-        };
-      }
-    } catch {
-      // Fallback below
+  const rawText = await generateWithModelOrSessionKey(systemInstruction, prompt);
+  if (rawText) {
+    const parsed = extractJsonObject(rawText);
+    if (parsed && typeof parsed.question === 'string' && Array.isArray(parsed.options)) {
+      return {
+        id: `syn_${questionNumber}_${crypto.randomUUID().slice(0, 6)}`,
+        area: cleanArea,
+        educationLevel: level,
+        question: parsed.question,
+        options: parsed.options.map((o) => String(o)).slice(0, 4),
+        correctIndex: Math.min(3, Math.max(0, Number(parsed.correctIndex) || 0)),
+        misconceptionName: String(parsed.misconceptionName || `${cleanArea} Kavram Yanılgısı`),
+        rootHint: String(parsed.rootHint || 'Temel ilkeyi doğrudan uygula.'),
+        learningOutcome: String(parsed.learningOutcome || `${cleanArea} kazanımını pekiştirir.`),
+        isAiGenerated: true
+      };
     }
   }
 
@@ -350,43 +433,38 @@ export async function generate3DSceneAi(
   member?: AnonymousMemberTokens | null
 ): Promise<Dynamic3DSceneSpec> {
   const cleanPrompt = anonymizeForAi(rawPrompt, member) || 'Serbest cisim diyagramı';
-  const model = getAiModel(
-    "Sen 'kökiz 3D Lab' sahne tasarımcısısın. Kullanıcının yazdığı konuyu 3 boyutlu nesneler ve vektörlerle tanımla. Sadece geçerli JSON döndür, emoji kullanma."
-  );
+  const systemInstruction =
+    "Sen 'kökiz 3D Lab' sahne tasarımcısısın. Kullanıcının yazdığı konuyu 3 boyutlu nesneler ve vektörlerle tanımla. Sadece geçerli JSON döndür, emoji kullanma.";
+  const prompt = [
+    `İstenen 3D sahne: "${cleanPrompt}"`,
+    `JSON şeması: {"title": string, "subtitle": string, "principleFormula": string, "misconceptionNote": string, "archetype": "rigid_forces"|"fluid_wind_flow"|"tank_volume"|"surface_plot"|"geometric_solids"|"orbital_field", "objects": [{"shape":"box"|"sphere"|"cylinder"|"cone"|"ramp"|"ring","x":number,"y":number,"z":number,"w":number,"h":number,"d":number,"colorRole":"violet"|"cyan"|"amber"|"success"|"danger"|"neutral","label":string}], "vectors": [{"startX":number,"startY":number,"startZ":number,"dirX":number,"dirY":number,"dirZ":number,"magnitude":number,"colorRole":"violet"|"cyan"|"amber"|"success"|"danger"|"neutral","label":string}], "flowEnabled": boolean, "sliderLabel": string, "sliderUnit": string, "sliderMin": number, "sliderMax": number, "sliderDefault": number}`
+  ].join('\n');
 
-  if (model) {
-    try {
-      const prompt = [
-        `İstenen 3D sahne: "${cleanPrompt}"`,
-        `JSON şeması: {"title": string, "subtitle": string, "principleFormula": string, "misconceptionNote": string, "archetype": "rigid_forces"|"fluid_wind_flow"|"tank_volume"|"surface_plot"|"geometric_solids"|"orbital_field", "objects": [{"shape":"box"|"sphere"|"cylinder"|"cone"|"ramp"|"ring","x":number,"y":number,"z":number,"w":number,"h":number,"d":number,"colorRole":"violet"|"cyan"|"amber"|"success"|"danger"|"neutral","label":string}], "vectors": [{"startX":number,"startY":number,"startZ":number,"dirX":number,"dirY":number,"dirZ":number,"magnitude":number,"colorRole":"violet"|"cyan"|"amber"|"success"|"danger"|"neutral","label":string}], "flowEnabled": boolean, "sliderLabel": string, "sliderUnit": string, "sliderMin": number, "sliderMax": number, "sliderDefault": number}`
-      ].join('\n');
-      const res = await model.generateContent(prompt);
-      const parsed = extractJsonObject(res.response.text());
-      if (parsed && typeof parsed.title === 'string' && Array.isArray(parsed.objects)) {
-        return {
-          ...DEFAULT_3D_SCENE,
-          id: `3d_${crypto.randomUUID().slice(0, 8)}`,
-          promptUsed: cleanPrompt,
-          title: parsed.title,
-          subtitle: String(parsed.subtitle || cleanPrompt),
-          principleFormula: String(parsed.principleFormula || ''),
-          misconceptionNote: String(parsed.misconceptionNote || DEFAULT_3D_SCENE.misconceptionNote),
-          archetype: (parsed.archetype as Dynamic3DSceneSpec['archetype']) || 'rigid_forces',
-          objects: (parsed.objects as Dynamic3DSceneSpec['objects']).slice(0, 8),
-          vectors: Array.isArray(parsed.vectors)
-            ? (parsed.vectors as Dynamic3DSceneSpec['vectors']).slice(0, 8)
-            : DEFAULT_3D_SCENE.vectors,
-          flowEnabled: Boolean(parsed.flowEnabled),
-          sliderLabel: String(parsed.sliderLabel || 'Parametre'),
-          sliderUnit: String(parsed.sliderUnit || ''),
-          sliderMin: Number(parsed.sliderMin ?? 0),
-          sliderMax: Number(parsed.sliderMax ?? 10),
-          sliderDefault: Number(parsed.sliderDefault ?? 5),
-          isAiGenerated: true
-        };
-      }
-    } catch {
-      // Fallback below
+  const rawText = await generateWithModelOrSessionKey(systemInstruction, prompt);
+  if (rawText) {
+    const parsed = extractJsonObject(rawText);
+    if (parsed && typeof parsed.title === 'string' && Array.isArray(parsed.objects)) {
+      return {
+        ...DEFAULT_3D_SCENE,
+        id: `3d_${crypto.randomUUID().slice(0, 8)}`,
+        promptUsed: cleanPrompt,
+        title: parsed.title,
+        subtitle: String(parsed.subtitle || cleanPrompt),
+        principleFormula: String(parsed.principleFormula || ''),
+        misconceptionNote: String(parsed.misconceptionNote || DEFAULT_3D_SCENE.misconceptionNote),
+        archetype: (parsed.archetype as Dynamic3DSceneSpec['archetype']) || 'rigid_forces',
+        objects: (parsed.objects as Dynamic3DSceneSpec['objects']).slice(0, 8),
+        vectors: Array.isArray(parsed.vectors)
+          ? (parsed.vectors as Dynamic3DSceneSpec['vectors']).slice(0, 8)
+          : DEFAULT_3D_SCENE.vectors,
+        flowEnabled: Boolean(parsed.flowEnabled),
+        sliderLabel: String(parsed.sliderLabel || 'Parametre'),
+        sliderUnit: String(parsed.sliderUnit || ''),
+        sliderMin: Number(parsed.sliderMin ?? 0),
+        sliderMax: Number(parsed.sliderMax ?? 10),
+        sliderDefault: Number(parsed.sliderDefault ?? 5),
+        isAiGenerated: true
+      };
     }
   }
 
@@ -462,22 +540,14 @@ export async function generateChatReplyAi(
         ? "Sen 'kökiz' hızlı kavram kontrol asistanısın. En fazla 4 kısa cümleyle sık yapılan yanılgıyı net açıkla. Sadece Türkçe yaz, emoji kullanma."
         : "Sen 'kökiz' Türev ve Fizik uzmanısın. Matematiksel ve fiziksel adımları net sırala, olası kavram yanılgısını vurgula. Sadece Türkçe yaz, emoji kullanma.";
 
-  const model = getAiModel(roleInstruction);
-  if (model) {
-    try {
-      const res = await model.generateContent(cleanPrompt);
-      const text = res.response.text().trim();
-      if (text) return text;
-    } catch {
-      // Fallback below
-    }
-  }
+  const text = await generateWithModelOrSessionKey(roleInstruction, cleanPrompt);
+  if (text) return text;
 
   return [
     `'${cleanPrompt}' sorusu için adım adım kontrol önerisi:`,
     '1. Problemi çözmeden önce hangi fiziksel veya matematiksel ön koşulun geçerli olduğunu yaz.',
     '2. Formülü uyguladığın adımda sınır değerleri veya işaret değişimini kontrol et.',
-    'Not: Canlı Gemini yanıtı için Firebase Web yapılandırmasını .env dosyasından bağlayabilirsin. Yapay zekâ hata yapabilir.'
+    'Not: Şu anda Misafir / Demo Modu örnek yanıtı gösteriliyor. İstersen Ayarlar üzerinden yalnızca bu tarayıcı oturumunda saklanan kendi Gemini API anahtarını ekleyebilirsin. Yapay zekâ hata yapabilir.'
   ].join('\n');
 }
 

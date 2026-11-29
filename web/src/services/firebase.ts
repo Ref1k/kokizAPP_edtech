@@ -26,40 +26,48 @@ import {
 } from 'firebase/firestore';
 import { GapStatus, LabMode, LabSessionDoc, MisconceptionGapDoc, UserProfileDoc } from '../types/kokiz';
 
-const DATABASE_ID =
-  import.meta.env.VITE_FIREBASE_DATABASE_ID ||
-  'ai-studio-android-kkiz-3bbdb1bc-c6c9-41e5-9aa3-32ac1a782777';
+const DATABASE_ID = (import.meta.env.VITE_FIREBASE_DATABASE_ID || '').trim();
 
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || '',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'gen-lang-client-0151630220.firebaseapp.com',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'gen-lang-client-0151630220',
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'gen-lang-client-0151630220.firebasestorage.app',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '242250140327',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || ''
+  apiKey: (import.meta.env.VITE_FIREBASE_API_KEY || '').trim(),
+  authDomain: (import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '').trim(),
+  projectId: (import.meta.env.VITE_FIREBASE_PROJECT_ID || '').trim(),
+  storageBucket: (import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || '').trim(),
+  messagingSenderId: (import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '').trim(),
+  appId: (import.meta.env.VITE_FIREBASE_APP_ID || '').trim()
 };
 
-export const isFirebaseWebConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.appId);
+export const isFirebaseWebConfigured = Boolean(
+  firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId
+);
 
 let appInstance: FirebaseApp | null = null;
 let authInstance: Auth | null = null;
 let dbInstance: Firestore | null = null;
 
 if (isFirebaseWebConfigured) {
-  appInstance = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
-  authInstance = getAuth(appInstance);
-  dbInstance = getFirestore(appInstance, DATABASE_ID);
+  try {
+    appInstance = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+    authInstance = getAuth(appInstance);
+    dbInstance = DATABASE_ID
+      ? getFirestore(appInstance, DATABASE_ID)
+      : getFirestore(appInstance);
 
-  const recaptchaSiteKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY;
-  if (recaptchaSiteKey && typeof window !== 'undefined') {
-    try {
-      initializeAppCheck(appInstance, {
-        provider: new ReCaptchaV3Provider(recaptchaSiteKey),
-        isTokenAutoRefreshEnabled: true
-      });
-    } catch {
-      // App Check already initialized or unavailable
+    const recaptchaSiteKey = (import.meta.env.VITE_RECAPTCHA_SITE_KEY || '').trim();
+    if (recaptchaSiteKey && typeof window !== 'undefined') {
+      try {
+        initializeAppCheck(appInstance, {
+          provider: new ReCaptchaV3Provider(recaptchaSiteKey),
+          isTokenAutoRefreshEnabled: true
+        });
+      } catch {
+        // App Check already initialized or unavailable
+      }
     }
+  } catch {
+    appInstance = null;
+    authInstance = null;
+    dbInstance = null;
   }
 }
 

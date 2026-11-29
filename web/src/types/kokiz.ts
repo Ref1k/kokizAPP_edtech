@@ -1,28 +1,198 @@
 export type KokizDestination =
+  | 'ayarlar'
   | 'ana_menu'
+  | 'derslerim'
+  | 'profil'
   | 'akis'
   | 'kokiz_lab'
   | 'sahne_3d'
-  | 'fetih'
   | 'kokiz_sohbet'
   | 'eksiklerim'
-  | 'derslerim'
+  | 'fetih'
   | 'kutuphane'
-  | 'profil'
-  | 'yardim_kvkk'
-  | 'ayarlar';
+  | 'yardim_kvkk';
+
+export interface DestinationMeta {
+  id: KokizDestination;
+  label: string;
+}
+
+/**
+ * Exact Android drawer & destination order from KokizChrome.kt / KokizModels.kt
+ */
+export const KOKIZ_DRAWER_DESTINATIONS: DestinationMeta[] = [
+  { id: 'ayarlar', label: 'Ayarlar' },
+  { id: 'ana_menu', label: 'Ana Menü' },
+  { id: 'derslerim', label: 'Derslerim' },
+  { id: 'profil', label: 'Profil' },
+  { id: 'akis', label: 'Akış' },
+  { id: 'kokiz_lab', label: 'kökiz Lab' },
+  { id: 'sahne_3d', label: '3D Lab' },
+  { id: 'kokiz_sohbet', label: 'kökiz Sohbet' },
+  { id: 'eksiklerim', label: 'Eksiklerim' },
+  { id: 'fetih', label: 'Sinaptik' },
+  { id: 'kutuphane', label: 'Kütüphane' },
+  { id: 'yardim_kvkk', label: 'Yardım / KVKK' }
+];
+
+export const DESTINATION_LABELS: Record<KokizDestination, string> = {
+  ayarlar: 'Ayarlar',
+  ana_menu: 'Ana Menü',
+  derslerim: 'Derslerim',
+  profil: 'Profil',
+  akis: 'Akış',
+  kokiz_lab: 'kökiz Lab',
+  sahne_3d: '3D Lab',
+  kokiz_sohbet: 'kökiz Sohbet',
+  eksiklerim: 'Eksiklerim',
+  fetih: 'Sinaptik',
+  kutuphane: 'Kütüphane',
+  yardim_kvkk: 'Yardım / KVKK'
+};
 
 export type KokizThemeMode = 'warm_linen' | 'pure_black' | 'light';
 
+export const THEME_LABELS: Record<KokizThemeMode, string> = {
+  warm_linen: 'Sıcak Keten',
+  pure_black: 'Tam Siyah',
+  light: 'Aydınlık'
+};
+
+export type AuthSheetTab = 'register' | 'login';
+
+export type LegalDocumentType =
+  | 'kvkk_aydinlatma'
+  | 'gizlilik_politikasi'
+  | 'kullanim_kosullari'
+  | 'cerez_tercihleri';
+
+export const LEGAL_DOCUMENT_META: Record<LegalDocumentType, { title: string; subtitle: string }> = {
+  kvkk_aydinlatma: {
+    title: 'KVKK Aydınlatma ve Açık Rıza Metni',
+    subtitle: '6698 Sayılı Kişisel Verilerin Korunması Kanunu Kapsamında Bilgilendirme'
+  },
+  gizlilik_politikasi: {
+    title: 'Gizlilik Politikası',
+    subtitle: 'Veri Minimizasyonu, Yerel PBKDF2-SHA256 Koruma ve Anonim AI İletişimi'
+  },
+  kullanim_kosullari: {
+    title: 'Kullanım Koşulları',
+    subtitle: 'kökiz Bireysel Öğrenme Platformu Kullanım Şartları'
+  },
+  cerez_tercihleri: {
+    title: 'Çerez ve Yerel Depolama Tercihleri',
+    subtitle: 'Oturum ve Analitik Veri Kontrol Merkezi'
+  }
+};
+
 export type EducationLevel = 'lise' | 'universite';
+
+export const EDUCATION_LEVEL_LABELS: Record<EducationLevel, string> = {
+  lise: 'Lise',
+  universite: 'Üniversite'
+};
+
+export interface LocalMemberProfile {
+  firstName: string;
+  lastName: string;
+  email: string;
+  maskedEmail: string;
+  age: number;
+  schoolName: string;
+  educationLevel: EducationLevel;
+  avatarUri: string | null;
+  kvkkAccepted: boolean;
+  registeredAtMillis: number;
+}
 
 export type LabMode = 'ikna' | 'kopma' | 'otopsi';
 
+export const LAB_MODE_META: Record<
+  LabMode,
+  { key: LabMode; title: string; subtitle: string; inputPlaceholder: string }
+> = {
+  ikna: {
+    key: 'ikna',
+    title: 'Beni İkna Et',
+    subtitle: 'Seçimin veya yanıtın neden doğru ya da yanlış olduğunu savun; yapay zekâ karşı örnekle sınasın.',
+    inputPlaceholder: 'Örn: bence türevi 0 olduğu için kesin maksimum olur...'
+  },
+  kopma: {
+    key: 'kopma',
+    title: 'Nerede Koptun',
+    subtitle: 'Çözüm adımlarından hangisinde akıl yürütmenin koptuğunu seç veya kendi kırılma noktanı yaz.',
+    inputPlaceholder: 'Örn: 2. adımda etki-tepkiyi aynı cisim üzerinde topladım...'
+  },
+  otopsi: {
+    key: 'otopsi',
+    title: 'Düşünce Otopsisi',
+    subtitle: 'Kendi çözümünü yaz; yapay zekâ arkasındaki bilişsel tetikleyiciyi çıkarsın ve adım adım onarsın.',
+    inputPlaceholder: 'Örn: cisim duruyorsa kuvvetler birbirini dengeler diye düşündüm ama aynı cisimde mi bakmalıydım...'
+  }
+};
+
 export type GapStatus = 'active' | 'repairing' | 'repaired';
+
+export const GAP_STATUS_META: Record<
+  GapStatus,
+  { key: GapStatus; displayLabel: string; goalHint: string }
+> = {
+  active: {
+    key: 'active',
+    displayLabel: 'Öncelikli',
+    goalHint: 'Hemen çalışılacak hedef'
+  },
+  repairing: {
+    key: 'repairing',
+    displayLabel: 'Tekrar Edilecek',
+    goalHint: 'Pekiştirme hedefinde'
+  },
+  repaired: {
+    key: 'repaired',
+    displayLabel: 'Tamamlandı',
+    goalHint: 'Kazanım sağlandı'
+  }
+};
 
 export type LearningPaceMode = 'steady' | 'balanced' | 'intensive';
 
+export const LEARNING_PACE_META: Record<
+  LearningPaceMode,
+  { key: LearningPaceMode; label: string; summary: string }
+> = {
+  steady: {
+    key: 'steady',
+    label: 'Sakin Tempo',
+    summary: 'Günde 1 temel kavram yanılgısını derinlemesine onarmaya odaklanır.'
+  },
+  balanced: {
+    key: 'balanced',
+    label: 'Dengeli',
+    summary: 'Akış teşhisi ile haftalık programı dengeli ilerletir.'
+  },
+  intensive: {
+    key: 'intensive',
+    label: 'Yoğun Odak',
+    summary: 'Öncelikli eksikleri kısa sürede Sinaptik ve Lab ile pekiştirir.'
+  }
+};
+
 export type ChatRoleKey = 'socratic' | 'fast' | 'stem';
+
+export const CHAT_ROLE_META: Record<ChatRoleKey, { title: string; subtitle: string }> = {
+  socratic: {
+    title: 'Sokratik Koç',
+    subtitle: 'Ezberletmez; yönlendirici sorular ve karşı örneklerle düşünmeni sağlar.'
+  },
+  fast: {
+    title: 'Hızlı Kontrol',
+    subtitle: 'Kısa ve net kavram özetleri sunar (en fazla 4 cümle).'
+  },
+  stem: {
+    title: 'Türev & Fizik Uzmanı',
+    subtitle: 'Matematik ve mekanik yanılgılarını görselleştirerek çözer.'
+  }
+};
 
 export type AkisSubMode = 'continuous' | 'quick_scan';
 
@@ -154,6 +324,19 @@ export interface UserSubject {
   studyHours: number;
   targetHours: number;
   colorIndex: number;
+}
+
+export interface SubjectProgressSummary {
+  subject: string;
+  totalGaps: number;
+  activeGaps: number;
+  repairingGaps: number;
+  repairedGaps: number;
+  solvedQuestions: number;
+  totalQuestions: number;
+  completedProgramSlots: number;
+  totalProgramSlots: number;
+  masteryPercent: number;
 }
 
 export interface StudyProgramItem {

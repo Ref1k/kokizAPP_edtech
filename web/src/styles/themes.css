@@ -24,6 +24,10 @@
   --ink-primary: #1e1a16;
   --ink-secondary: #4b433b;
   --ink-tertiary: #766b5f;
+  --topbar-bg: rgba(245, 239, 228, 0.94);
+  --backdrop-gradient: linear-gradient(180deg, #f5efe4 0%, #faf6ee 36%, #ede4d4 72%, #f5efe4 100%);
+  --backdrop-glow-violet: radial-gradient(circle at 50% 6%, rgba(93, 65, 181, 0.06) 0%, transparent 56%);
+  --backdrop-glow-cyan: radial-gradient(circle at 88% 68%, rgba(14, 116, 144, 0.045) 0%, transparent 48%);
 }
 
 [data-theme='pure_black'] {
@@ -51,6 +55,10 @@
   --ink-primary: #ffffff;
   --ink-secondary: #e0e0ea;
   --ink-tertiary: #a6a6b8;
+  --topbar-bg: rgba(0, 0, 0, 0.94);
+  --backdrop-gradient: linear-gradient(180deg, #000000 0%, #050505 50%, #000000 100%);
+  --backdrop-glow-violet: radial-gradient(circle at 50% 6%, rgba(139, 92, 246, 0.05) 0%, transparent 56%);
+  --backdrop-glow-cyan: radial-gradient(circle at 88% 68%, rgba(56, 189, 248, 0.03) 0%, transparent 48%);
 }
 
 [data-theme='light'] {
@@ -78,6 +86,10 @@
   --ink-primary: #0f172a;
   --ink-secondary: #334155;
   --ink-tertiary: #64748b;
+  --topbar-bg: rgba(244, 246, 251, 0.94);
+  --backdrop-gradient: linear-gradient(180deg, #f4f6fb 0%, #f8f9fd 36%, #eef2f9 72%, #f4f6fb 100%);
+  --backdrop-glow-violet: radial-gradient(circle at 50% 6%, rgba(109, 40, 217, 0.08) 0%, transparent 56%);
+  --backdrop-glow-cyan: radial-gradient(circle at 88% 68%, rgba(2, 132, 199, 0.06) 0%, transparent 48%);
 }
 
 *,
@@ -93,7 +105,10 @@ body {
   min-height: 100%;
   background: var(--bg-deep);
   color: var(--ink-primary);
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  line-height: 21px;
+  letter-spacing: 0.01em;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
 }
@@ -101,123 +116,216 @@ body {
 h1,
 h2,
 h3,
-h4,
-.font-display {
-  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-  letter-spacing: -0.02em;
+h4 {
   margin: 0;
+  font-family: 'Nunito', 'Plus Jakarta Sans', sans-serif;
+}
+
+p {
+  margin: 0;
+}
+
+.font-wordmark {
+  font-family: 'Fraunces', Georgia, serif;
+}
+
+.font-headline {
+  font-family: 'Nunito', 'Plus Jakarta Sans', sans-serif;
+}
+
+.font-body {
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
 }
 
 .font-mono {
   font-family: 'JetBrains Mono', monospace;
 }
 
-.kokiz-shell {
-  display: flex;
+/* KokizBackdrop: matches Android KokizChrome.kt gradient + dual radial ambient glows */
+.kokiz-backdrop {
+  position: relative;
   min-height: 100vh;
-  background: var(--bg-deep);
+  width: 100%;
+  background-color: var(--bg-deep);
+  background-image: var(--backdrop-glow-violet), var(--backdrop-glow-cyan), var(--backdrop-gradient);
+  background-attachment: fixed;
   color: var(--ink-primary);
-}
-
-.kokiz-sidebar {
-  width: 264px;
-  flex-shrink: 0;
-  background: var(--bg-base);
-  border-right: 1px solid var(--surface-outline-subtle);
-  padding: 20px 16px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+}
+
+/* Android TopBar */
+.kokiz-topbar {
   position: sticky;
   top: 0;
-  height: 100vh;
-  overflow-y: auto;
+  z-index: 30;
+  width: 100%;
+  background: var(--topbar-bg);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--surface-outline-subtle);
 }
 
-.kokiz-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.kokiz-topbar {
+.kokiz-topbar-inner {
+  width: 100%;
+  max-width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 24px;
-  background: var(--bg-base);
-  border-bottom: 1px solid var(--surface-outline-subtle);
-  position: sticky;
-  top: 0;
-  z-index: 20;
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+.kokiz-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--ink-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 140ms ease;
+}
+
+.kokiz-icon-btn:hover {
+  background: var(--surface-highlight);
+}
+
+/* Single centered 660px Android phone/tablet canvas */
+.kokiz-main-scroll {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  justify-content: center;
 }
 
 .kokiz-content {
   width: 100%;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 24px 24px 56px;
+  max-width: 660px;
+  padding: 20px 22px 44px;
+  display: flex;
+  flex-direction: column;
 }
 
+.kokiz-content-wide {
+  max-width: 680px;
+}
+
+.kokiz-content-fullbleed {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 66px);
+}
+
+/* Cards matching KokizCard (22dp radius, 20dp padding) */
 .kokiz-card {
+  width: 100%;
   background: var(--surface-card);
   border: 1px solid var(--surface-outline-subtle);
-  border-radius: 20px;
+  border-radius: 22px;
   padding: 20px;
   transition: border-color 150ms ease, background 150ms ease;
 }
 
 .kokiz-card-muted {
+  width: 100%;
   background: var(--bg-secondary);
   border: 1px solid var(--surface-outline-subtle);
   border-radius: 16px;
-  padding: 16px;
+  padding: 14px;
+}
+
+.kokiz-surface-inner {
+  width: 100%;
+  background: var(--bg-secondary);
+  border: 1px solid var(--surface-outline-subtle);
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.kokiz-clickable-card {
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+
+.kokiz-clickable-card:hover {
+  border-color: var(--surface-outline);
 }
 
 .kokiz-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 12px;
 }
 
 .kokiz-grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 10px;
 }
 
+/* AccentTag pill */
 .kokiz-tag {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  padding: 6px 13px;
   border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-family: 'Nunito', 'Plus Jakarta Sans', sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  max-width: 100%;
 }
 
+/* Buttons matching Material 3 48dp-56dp touch targets */
 .kokiz-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: 12px;
+  min-height: 48px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  font-family: 'Nunito', 'Plus Jakarta Sans', sans-serif;
   font-size: 14px;
+  line-height: 20px;
   font-weight: 600;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: transform 100ms ease, opacity 120ms ease, background 120ms ease;
+  background: transparent;
+  color: var(--ink-primary);
+  transition: opacity 120ms ease, background 120ms ease, border-color 120ms ease, transform 80ms ease;
+}
+
+.kokiz-btn:active:not(:disabled) {
+  transform: scale(0.99);
 }
 
 .kokiz-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.48;
   cursor: not-allowed;
+}
+
+.kokiz-btn-lg {
+  min-height: 54px;
+  border-radius: 18px;
+  font-size: 15px;
+}
+
+.kokiz-btn-sm {
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  font-size: 12px;
 }
 
 .kokiz-btn-primary {
@@ -230,6 +338,15 @@ h4,
   color: #ffffff;
 }
 
+[data-theme='pure_black'] .kokiz-btn-cyan {
+  color: #031521;
+}
+
+.kokiz-btn-danger {
+  background: var(--danger);
+  color: #ffffff;
+}
+
 .kokiz-btn-outline {
   background: transparent;
   border-color: var(--surface-outline);
@@ -238,9 +355,10 @@ h4,
 
 .kokiz-btn-ghost {
   background: transparent;
-  color: var(--ink-secondary);
+  color: var(--ink-tertiary);
 }
 
+/* Inputs & Textareas */
 .kokiz-input,
 .kokiz-textarea,
 .kokiz-select {
@@ -248,11 +366,13 @@ h4,
   background: var(--bg-base);
   color: var(--ink-primary);
   border: 1px solid var(--surface-outline);
-  border-radius: 12px;
-  padding: 11px 14px;
+  border-radius: 14px;
+  padding: 12px 14px;
   font-size: 14px;
-  font-family: inherit;
+  line-height: 20px;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   outline: none;
+  transition: border-color 140ms ease;
 }
 
 .kokiz-input:focus,
@@ -261,105 +381,350 @@ h4,
   border-color: var(--violet);
 }
 
-.kokiz-nav-btn {
-  width: 100%;
+.kokiz-input::placeholder,
+.kokiz-textarea::placeholder {
+  color: var(--ink-tertiary);
+}
+
+/* Filter chips & horizontal scroll */
+.kokiz-chip-scroll {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--ink-secondary);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  text-align: left;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
 }
 
-.kokiz-nav-btn:hover {
-  background: var(--surface-highlight);
-  color: var(--ink-primary);
-}
-
-.kokiz-nav-btn.active {
-  background: var(--violet-container);
-  color: var(--violet-bright);
-  border-color: var(--surface-outline-subtle);
-  font-weight: 600;
+.kokiz-chip-scroll::-webkit-scrollbar {
+  display: none;
 }
 
 .kokiz-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
-  padding: 6px 12px;
+  min-height: 40px;
+  padding: 6px 13px;
   border-radius: 999px;
   border: 1px solid var(--surface-outline);
-  background: var(--bg-base);
+  background: var(--surface-card);
   color: var(--ink-secondary);
-  font-size: 13px;
-  font-weight: 500;
+  font-family: 'Nunito', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .kokiz-chip.selected {
   background: var(--violet-container);
   color: var(--violet-bright);
   border-color: var(--violet);
+}
+
+.kokiz-chip.cyan-selected {
+  background: var(--cyan-container);
+  color: var(--cyan-bright);
+  border-color: var(--cyan);
+}
+
+/* Segmented Bar matching Android Akis & Sinaptik tabs */
+.kokiz-segmented {
+  width: 100%;
+  background: var(--surface-card);
+  border: 1px solid var(--surface-outline);
+  border-radius: 16px;
+  padding: 4px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.kokiz-segmented-btn {
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-tertiary);
+  font-family: 'Nunito', sans-serif;
+  font-size: 13px;
   font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 10px;
 }
 
-.kokiz-mobile-only {
-  display: none;
+.kokiz-segmented-btn.active {
+  background: var(--violet-container);
+  color: var(--ink-primary);
+  border-color: color-mix(in srgb, var(--violet) 55%, transparent);
 }
 
-.kokiz-modal-backdrop {
+/* Slide-over ModalDrawerSheet */
+.kokiz-drawer-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(5, 7, 15, 0.72);
+  z-index: 60;
+  background: rgba(5, 7, 15, 0.56);
+  display: flex;
+  justify-content: flex-start;
+  animation: kokizFadeIn 160ms ease;
+}
+
+.kokiz-drawer {
+  width: min(312px, 86vw);
+  height: 100%;
+  background: var(--bg-secondary);
+  color: var(--ink-primary);
+  border-right: 1px solid var(--surface-outline-subtle);
+  padding: 16px 18px 24px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  animation: kokizSlideLeft 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kokiz-drawer-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 14px;
+  border-radius: 16px;
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  margin: 2px 0;
+}
+
+.kokiz-drawer-item:hover {
+  background: var(--surface-highlight);
+}
+
+.kokiz-drawer-item.active {
+  background: var(--violet-container);
+  color: var(--ink-primary);
+}
+
+/* ModalBottomSheet / AlertDialog equivalents */
+.kokiz-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(5, 5, 10, 0.72);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  animation: kokizFadeIn 160ms ease;
+}
+
+.kokiz-sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background: var(--bg-secondary);
+  color: var(--ink-primary);
+  border: 1px solid var(--surface-outline);
+  border-bottom: none;
+  border-radius: 26px 26px 0 0;
+  padding: 16px 24px 26px;
+  animation: kokizSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kokiz-sheet-handle {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-outline);
+  margin: 0 auto 14px;
+}
+
+.kokiz-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(5, 5, 8, 0.80);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
-  z-index: 60;
+  animation: kokizFadeIn 150ms ease;
 }
 
-.kokiz-modal {
+.kokiz-dialog {
   width: 100%;
-  max-width: 480px;
-  background: var(--surface-card);
+  max-width: 500px;
+  max-height: 88vh;
+  overflow-y: auto;
+  background: var(--bg-secondary);
+  color: var(--ink-primary);
   border: 1px solid var(--surface-outline);
   border-radius: 22px;
-  padding: 24px;
+  padding: 22px;
 }
 
-@media (max-width: 920px) {
-  .kokiz-sidebar {
-    display: none;
+/* Material-like Switch */
+.kokiz-switch {
+  position: relative;
+  width: 50px;
+  height: 28px;
+  border-radius: 999px;
+  border: none;
+  background: var(--surface-highlight);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 150ms ease;
+  padding: 0;
+}
+
+.kokiz-switch.on {
+  background: var(--violet);
+}
+
+.kokiz-switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.kokiz-switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ink-tertiary);
+  transition: transform 160ms ease, background 160ms ease;
+}
+
+.kokiz-switch.on .kokiz-switch-thumb {
+  transform: translateX(22px);
+  background: #ffffff;
+}
+
+.kokiz-divider {
+  width: 100%;
+  height: 1px;
+  background: var(--surface-outline-subtle);
+  border: none;
+  margin: 0;
+}
+
+/* Custom Range Slider */
+.kokiz-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-highlight);
+  outline: none;
+}
+
+.kokiz-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--cyan-bright);
+  border: 2px solid #ffffff;
+  cursor: pointer;
+}
+
+.kokiz-welcome-pulse-bar {
+  width: 76px;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--violet), var(--cyan));
+  animation: kokizPulseBar 2.2s ease-in-out infinite alternate;
+}
+
+.kokiz-spinner {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2.2px solid rgba(255, 255, 255, 0.25);
+  border-top-color: currentColor;
+  animation: kokizSpin 0.8s linear infinite;
+  display: inline-block;
+}
+
+@media (min-width: 640px) {
+  .kokiz-sheet-backdrop {
+    align-items: center;
+    padding: 20px;
   }
-  .kokiz-sidebar.mobile-open {
-    display: flex;
-    position: fixed;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    z-index: 50;
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  .kokiz-sheet {
+    border-bottom: 1px solid var(--surface-outline);
+    border-radius: 24px;
   }
-  .kokiz-mobile-only {
-    display: inline-flex;
+}
+
+@media (max-width: 520px) {
+  .kokiz-content {
+    padding: 16px 16px 38px;
   }
-  .kokiz-grid-2,
-  .kokiz-grid-3 {
+  .kokiz-grid-2-collapse {
     grid-template-columns: 1fr;
   }
-  .kokiz-content {
-    padding: 16px 16px 48px;
+}
+
+@keyframes kokizFadeIn {
+  from {
+    opacity: 0;
   }
-  .kokiz-topbar {
-    padding: 12px 16px;
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes kokizSlideLeft {
+  from {
+    transform: translateX(-24px);
+    opacity: 0.7;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes kokizSlideUp {
+  from {
+    transform: translateY(20px);
+    opacity: 0.85;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes kokizPulseBar {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 0.94;
+  }
+}
+
+@keyframes kokizSpin {
+  to {
+    transform: rotate(360deg);
   }
 }

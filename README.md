@@ -105,3 +105,16 @@
 gradle :app:assembleDebug
 gradle :app:testDebugUnitTest
 ```
+
+## Web Sürümü ve Jüri İncelemesi (API Anahtarsız Demo Modu)
+
+Web arayüzü (`web/`), hiçbir `.env` dosyası veya API anahtarı girilmeden otomatik olarak hazır örnek verilerle **Misafir / Demo Modu**nda çalışır:
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+İnceleme sırasında isteğe bağlı canlı Gemini yanıtları denenmek istenirse **Ayarlar > İsteğe Bağlı Gemini API Anahtarı (Yerel Oturum)** alanından anahtar girilebilir; anahtar sunucuya gönderilmeden yalnızca tarayıcı oturumunda (`sessionStorage`) tutulur.
+

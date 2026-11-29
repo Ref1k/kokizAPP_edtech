@@ -4,8 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -16,11 +16,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,8 +38,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -47,7 +48,6 @@ import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.TrackChanges
@@ -60,10 +60,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,9 +73,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalView
@@ -98,18 +104,25 @@ import com.example.ui.components.LegalSecurityCenterCard
 import com.example.ui.components.SubjectPieStatusCard
 import com.example.ui.theme.KokizThemeTokens
 import com.example.ui.theme.KokizWordmarkFontFamily
+import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlinx.coroutines.launch
 
-private data class GuidedStepSpec(
-    val badge: String,
+private data class StarSpec(
+    val xFraction: Float,
+    val yFraction: Float,
+    val radiusDp: Float,
+    val baseAlpha: Float,
+    val phaseRad: Float,
+    val speedFactor: Float
+)
+
+private data class IntroAreaSummary(
     val title: String,
-    val description: String,
-    val highlightLabel: String,
-    val highlightDetail: String,
-    val actionLabel: String,
-    val destination: KokizDestination,
-    val icon: ImageVector
+    val subtitle: String,
+    val icon: ImageVector,
+    val accent: Color
 )
 
 @Composable
@@ -120,365 +133,50 @@ fun KokizLaunchWelcomeScreen(
     onStartSignUp: () -> Unit,
     onNavigateToDestination: (KokizDestination) -> Unit
 ) {
-    val colors = KokizThemeTokens.colors
-    var showGuidedSteps by rememberSaveable { mutableStateOf(false) }
-    val pagerState = rememberPagerState(pageCount = { 4 })
-    val scope = rememberCoroutineScope()
+    // Keep unused callback params referenced cleanly without changing MainActivity call signature
+    @Suppress("UNUSED_EXPRESSION")
+    isSignedIn
+    @Suppress("UNUSED_EXPRESSION")
+    userSubjects
+    @Suppress("UNUSED_EXPRESSION")
+    onStartSignUp
+    @Suppress("UNUSED_EXPRESSION")
+    onNavigateToDestination
 
-    BackHandler(enabled = showGuidedSteps) {
-        if (pagerState.currentPage > 0) {
-            scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
-        } else {
-            showGuidedSteps = false
-        }
+    // Stage 0: Hoş Geldiniz | Stage 1: kökiz Nedir & Öğrenme Alanları | Stage 2: Yıldızlı Hilal & Kaydırınca "Haydi başlayalım"
+    var launchStage by rememberSaveable { mutableIntStateOf(0) }
+
+    BackHandler(enabled = launchStage > 0) {
+        launchStage = (launchStage - 1).coerceAtLeast(0)
     }
 
     AnimatedContent(
-        targetState = showGuidedSteps,
+        targetState = launchStage,
         transitionSpec = {
-            (fadeIn(animationSpec = tween(460, easing = FastOutSlowInEasing)) +
-                slideInVertically(animationSpec = tween(460, easing = FastOutSlowInEasing)) { it / 18 }) togetherWith
-                fadeOut(animationSpec = tween(300, easing = FastOutSlowInEasing))
+            (fadeIn(animationSpec = tween(420, easing = FastOutSlowInEasing)) +
+                slideInVertically(animationSpec = tween(420, easing = FastOutSlowInEasing)) { it / 20 }) togetherWith
+                fadeOut(animationSpec = tween(280, easing = FastOutSlowInEasing))
         },
-        label = "kokiz_welcome_to_guided_steps"
-    ) { inGuidedFlow ->
-        if (!inGuidedFlow) {
-            // --- PHASE 1: CLEAN FULL-SCREEN WELCOME (ONLY WORDMARK + 2-SENTENCE SUMMARY + SINGLE CTA) ---
-            InitialFullScreenWelcome(
-                onStartGuidedIntro = { showGuidedSteps = true }
+        label = "kokiz_launch_stage_transition"
+    ) { stage ->
+        when (stage) {
+            0 -> PureBlackWelcomeStage(
+                onContinue = { launchStage = 1 }
             )
-        } else {
-            // --- PHASE 2: STEP-BY-STEP FEATURE WALKTHROUGH (TESHIS -> DERIN ANALIZ -> PEKISTIRME -> PIE CHART & DERSLER) ---
-            val guidedSteps = remember(colors) {
-                listOf(
-                    GuidedStepSpec(
-                        badge = "1. Adım • Teşhis",
-                        title = "Kök Yanılgıyı Yakala",
-                        description = "Akış ile çözdüğün sorularda kökiz yalnızca doğru-yanlış demez; hatanın ardındaki düşünme kırılmasını net biçimde adlandırır.",
-                        highlightLabel = "Akış ve Eksiklerim",
-                        highlightDetail = "Teşhis edilen her eksik, konu başlığına göre Eksiklerim listende YouTube konu anlatımı ve kişisel notlarınla birikir.",
-                        actionLabel = "Akış'ı Şimdi Aç",
-                        destination = KokizDestination.AKIS,
-                        icon = Icons.Rounded.Timeline
-                    ),
-                    GuidedStepSpec(
-                        badge = "2. Adım • Derin Analiz",
-                        title = "Nerede Koptuğunu Çözümle",
-                        description = "kökiz Lab içindeki Beni İkna Et, Nerede Koptun ve Düşünce Otopsisi modlarıyla akıl yürütmeni adım adım test et.",
-                        highlightLabel = "kökiz Lab ve kökiz Sohbet",
-                        highlightDetail = "Takıldığın kavramı Sokratik koça veya Hızlı Kontrol asistanına sorarak anında karşı örneklerle pekiştir.",
-                        actionLabel = "kökiz Lab'ı Aç",
-                        destination = KokizDestination.LAB,
-                        icon = Icons.Rounded.Science
-                    ),
-                    GuidedStepSpec(
-                        badge = "3. Adım • Pekiştirme",
-                        title = "Bilgiyi Kalıcı Hale Getir",
-                        description = "Sinaptik beyin ağıyla eğitim kademene uygun 3 alanda sonsuz soru çöz; yanlış cevap titreşimi ve ses desteğiyle bağlantılarını güçlendir.",
-                        highlightLabel = "Sinaptik, 3D Lab ve Kütüphane",
-                        highlightDetail = "İstediğin fizik veya matematik sahnesini 3B Lab'da döndürerek incele, Kütüphane ile sık yapılan yanılgıları tekrar et.",
-                        actionLabel = "Sinaptik'e Geç",
-                        destination = KokizDestination.FETIH,
-                        icon = Icons.Rounded.Bolt
-                    ),
-                    GuidedStepSpec(
-                        badge = "4. Adım • Çalışma Dağılımı",
-                        title = "Derslerini ve İlerlemeni Yönet",
-                        description = "Pasta grafiği üzerinden hangi derse ne kadar süre ayırdığını tek bakışta gör; Derslerim ve Program ile planını güncelle.",
-                        highlightLabel = "Pie Chart ve Derslerim",
-                        highlightDetail = "Eklediğin veya düzenlediğin her ders anında çalışma dağılımına, Akış ve Eksiklerim filtrelerine yansır.",
-                        actionLabel = "Derslerim'e Git",
-                        destination = KokizDestination.DERSLERIM,
-                        icon = Icons.Rounded.PieChart
-                    )
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding(),
-                contentAlignment = Alignment.TopCenter
-            ) {
-                Column(
-                    modifier = Modifier
-                        .widthIn(max = 620.dp)
-                        .fillMaxSize()
-                        .padding(horizontal = 22.dp, vertical = 16.dp)
-                        .testTag("guided_onboarding_flow")
-                ) {
-                    // Top bar: Step dots + Skip
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            repeat(guidedSteps.size) { idx ->
-                                val active = pagerState.currentPage == idx
-                                val pillWidth by animateDpAsState(
-                                    targetValue = if (active) 24.dp else 8.dp,
-                                    animationSpec = tween(durationMillis = 260),
-                                    label = "step_dot_width"
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .width(pillWidth)
-                                        .height(8.dp)
-                                        .clip(RoundedCornerShape(50))
-                                        .background(
-                                            if (active) colors.violet else colors.surfaceOutline
-                                        )
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "${pagerState.currentPage + 1} / ${guidedSteps.size}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.inkTertiary
-                            )
-                        }
-
-                        TextButton(
-                            onClick = onFinishToHome,
-                            modifier = Modifier
-                                .height(48.dp)
-                                .testTag("onboarding_skip_button")
-                        ) {
-                            Text(
-                                text = "Ana Menüye Geç",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = colors.inkSecondary
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                    ) { page ->
-                        val step = guidedSteps[page]
-                        val stepAccent = when (page) {
-                            0 -> colors.violetBright
-                            1 -> colors.cyanBright
-                            2 -> colors.amberBright
-                            else -> colors.cyanBright
-                        }
-                        val stepContainer = when (page) {
-                            0 -> colors.violetContainer
-                            1 -> colors.cyanContainer
-                            2 -> colors.amberContainer
-                            else -> colors.cyanContainer
-                        }
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(vertical = 8.dp),
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            AccentTag(
-                                text = step.badge,
-                                accentColor = stepAccent,
-                                containerColor = stepContainer
-                            )
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            Text(
-                                text = step.title,
-                                style = MaterialTheme.typography.displayMedium.copy(
-                                    fontFamily = KokizWordmarkFontFamily,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 32.sp,
-                                    lineHeight = 40.sp
-                                ),
-                                color = colors.inkPrimary
-                            )
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            Text(
-                                text = step.description,
-                                style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
-                                color = colors.inkSecondary
-                            )
-
-                            Spacer(modifier = Modifier.height(22.dp))
-
-                            if (page == 3) {
-                                SubjectPieStatusCard(
-                                    subjects = userSubjects,
-                                    onOpenDerslerim = {
-                                        onNavigateToDestination(KokizDestination.DERSLERIM)
-                                    },
-                                    showTouchHint = true
-                                )
-                            } else {
-                                KokizCard(
-                                    borderColor = stepAccent.copy(alpha = 0.28f)
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(46.dp)
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(stepContainer)
-                                                .border(
-                                                    1.dp,
-                                                    stepAccent.copy(alpha = 0.35f),
-                                                    RoundedCornerShape(14.dp)
-                                                ),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = step.icon,
-                                                contentDescription = null,
-                                                tint = stepAccent,
-                                                modifier = Modifier.size(23.dp)
-                                            )
-                                        }
-                                        Spacer(modifier = Modifier.width(14.dp))
-                                        Column {
-                                            Text(
-                                                text = step.highlightLabel,
-                                                style = MaterialTheme.typography.titleMedium,
-                                                color = colors.inkPrimary
-                                            )
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Text(
-                                                text = "Modül Önizlemesi",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = stepAccent
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.height(14.dp))
-
-                                    Text(
-                                        text = step.highlightDetail,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = colors.inkSecondary
-                                    )
-
-                                    Spacer(modifier = Modifier.height(16.dp))
-
-                                    OutlinedButton(
-                                        onClick = { onNavigateToDestination(step.destination) },
-                                        shape = RoundedCornerShape(14.dp),
-                                        border = BorderStroke(1.dp, stepAccent.copy(alpha = 0.45f)),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(48.dp)
-                                            .testTag("onboarding_open_${step.destination.routeId}")
-                                    ) {
-                                        Text(
-                                            text = step.actionLabel,
-                                            color = stepAccent,
-                                            style = MaterialTheme.typography.labelLarge
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                            contentDescription = null,
-                                            tint = stepAccent,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Bottom step controls
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (pagerState.currentPage > 0) {
-                            OutlinedButton(
-                                onClick = {
-                                    scope.launch {
-                                        pagerState.animateScrollToPage(pagerState.currentPage - 1)
-                                    }
-                                },
-                                shape = RoundedCornerShape(16.dp),
-                                border = BorderStroke(1.dp, colors.surfaceOutline),
-                                modifier = Modifier
-                                    .height(54.dp)
-                                    .testTag("onboarding_prev_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Önceki adım",
-                                    tint = colors.inkSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Geri", color = colors.inkPrimary)
-                            }
-                        }
-
-                        val isLastStep = pagerState.currentPage == guidedSteps.lastIndex
-                        Button(
-                            onClick = {
-                                if (isLastStep) {
-                                    if (!isSignedIn) {
-                                        onStartSignUp()
-                                    } else {
-                                        onFinishToHome()
-                                    }
-                                } else {
-                                    scope.launch {
-                                        pagerState.animateScrollToPage(pagerState.currentPage + 1)
-                                    }
-                                }
-                            },
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.violet,
-                                contentColor = Color.White
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(54.dp)
-                                .testTag("onboarding_next_button")
-                        ) {
-                            Text(
-                                text = if (isLastStep) "Başlayalım" else "Sıradaki Adım",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = null,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
-                    }
-                }
-            }
+            1 -> KokizOverviewIntroStage(
+                onBack = { launchStage = 0 },
+                onContinue = { launchStage = 2 }
+            )
+            else -> StarryCrescentEntryStage(
+                onStartApp = onFinishToHome
+            )
         }
     }
 }
 
 @Composable
-private fun InitialFullScreenWelcome(
-    onStartGuidedIntro: () -> Unit
+private fun PureBlackWelcomeStage(
+    onContinue: () -> Unit
 ) {
     val colors = KokizThemeTokens.colors
     var visible by remember { mutableStateOf(false) }
@@ -487,54 +185,23 @@ private fun InitialFullScreenWelcome(
         visible = true
     }
 
-    val wordmarkAlpha by animateFloatAsState(
+    val contentAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(durationMillis = 680, easing = FastOutSlowInEasing),
-        label = "welcome_wordmark_alpha"
+        animationSpec = tween(durationMillis = 620, easing = FastOutSlowInEasing),
+        label = "welcome_stage_alpha"
     )
-    val wordmarkOffsetY by animateFloatAsState(
-        targetValue = if (visible) 0f else 22f,
-        animationSpec = tween(durationMillis = 680, easing = FastOutSlowInEasing),
-        label = "welcome_wordmark_offset"
-    )
-    val bodyAlpha by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(durationMillis = 700, delayMillis = 150, easing = FastOutSlowInEasing),
-        label = "welcome_body_alpha"
-    )
-    val bodyOffsetY by animateFloatAsState(
+    val contentOffset by animateFloatAsState(
         targetValue = if (visible) 0f else 18f,
-        animationSpec = tween(durationMillis = 700, delayMillis = 150, easing = FastOutSlowInEasing),
-        label = "welcome_body_offset"
-    )
-    val ctaAlpha by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(durationMillis = 720, delayMillis = 280, easing = FastOutSlowInEasing),
-        label = "welcome_cta_alpha"
-    )
-    val ctaOffsetY by animateFloatAsState(
-        targetValue = if (visible) 0f else 16f,
-        animationSpec = tween(durationMillis = 720, delayMillis = 280, easing = FastOutSlowInEasing),
-        label = "welcome_cta_offset"
-    )
-
-    val breathingTransition = rememberInfiniteTransition(label = "welcome_breathing")
-    val linePulse by breathingTransition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 0.92f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "welcome_line_pulse"
+        animationSpec = tween(durationMillis = 620, easing = FastOutSlowInEasing),
+        label = "welcome_stage_offset"
     )
 
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(Color(0xFF000000))
             .statusBarsPadding()
             .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = 30.dp, vertical = 32.dp)
             .testTag("launch_welcome_screen"),
         contentAlignment = Alignment.Center
@@ -542,73 +209,52 @@ private fun InitialFullScreenWelcome(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.widthIn(max = 500.dp)
+            modifier = Modifier
+                .widthIn(max = 480.dp)
+                .offset { IntOffset(0, contentOffset.roundToInt()) }
+                .alpha(contentAlpha)
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Text(
+                text = "Hoş geldiniz",
+                style = MaterialTheme.typography.displayMedium.copy(
+                    fontFamily = KokizWordmarkFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 40.sp,
+                    lineHeight = 48.sp
+                ),
+                color = Color(0xFFF8FAFC),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag("launch_welcome_title")
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Box(
                 modifier = Modifier
-                    .offset { IntOffset(0, wordmarkOffsetY.roundToInt()) }
-                    .alpha(wordmarkAlpha)
-            ) {
-                Text(
-                    text = "Hoş geldiniz",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.cyanBright,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = "kökiz",
-                    style = MaterialTheme.typography.displayLarge.copy(
-                        fontFamily = KokizWordmarkFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 66.sp,
-                        lineHeight = 72.sp,
-                        letterSpacing = (-1.2).sp
-                    ),
-                    color = colors.inkPrimary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.testTag("launch_welcome_title")
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Box(
-                    modifier = Modifier
-                        .width(76.dp)
-                        .height(3.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    colors.violet.copy(alpha = linePulse),
-                                    colors.cyan.copy(alpha = linePulse)
-                                )
-                            )
+                    .width(64.dp)
+                    .height(2.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(colors.violet, colors.cyanBright)
                         )
-                )
-            }
+                    )
+            )
 
-            Spacer(modifier = Modifier.height(26.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             Text(
-                text = "kökiz, yanlışlarının ardındaki gerçek kavram yanılgısını bulup net biçimde adlandırır. Sana özel karşı örnekler ve hedefli adımlarla kalıcı biçimde onarır.",
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    lineHeight = 25.sp
-                ),
-                color = colors.inkSecondary,
+                text = "kökiz öğrenme alanına adım at.",
+                style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 25.sp),
+                color = Color(0xFFA1A1B5),
                 textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .padding(horizontal = 4.dp)
-                    .offset { IntOffset(0, bodyOffsetY.roundToInt()) }
-                    .alpha(bodyAlpha)
-                    .testTag("launch_welcome_summary")
+                modifier = Modifier.testTag("launch_welcome_summary")
             )
 
             Spacer(modifier = Modifier.height(38.dp))
 
             Button(
-                onClick = onStartGuidedIntro,
+                onClick = onContinue,
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.violet,
@@ -618,12 +264,10 @@ private fun InitialFullScreenWelcome(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
-                    .offset { IntOffset(0, ctaOffsetY.roundToInt()) }
-                    .alpha(ctaAlpha)
                     .testTag("launch_welcome_cta")
             ) {
                 Text(
-                    text = stringResource(R.string.hero_cta_start),
+                    text = "Devam Et",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -633,6 +277,362 @@ private fun InitialFullScreenWelcome(
                     contentDescription = null,
                     modifier = Modifier.size(20.dp)
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun KokizOverviewIntroStage(
+    onBack: () -> Unit,
+    onContinue: () -> Unit
+) {
+    val colors = KokizThemeTokens.colors
+    val practiceAreas = remember(colors) {
+        listOf(
+            IntroAreaSummary(
+                title = "Akış ve Hızlı Tarama",
+                subtitle = "Soruları çözerken hatanın ardındaki kavram yanılgısını anında teşhis et ve adlandır.",
+                icon = Icons.Rounded.Timeline,
+                accent = colors.violetBright
+            ),
+            IntroAreaSummary(
+                title = "kökiz Lab ve 3D Lab",
+                subtitle = "Beni İkna Et, Nerede Koptun ve Düşünce Otopsisi modlarıyla çalış; kavramları 3 boyutlu incele.",
+                icon = Icons.Rounded.Science,
+                accent = colors.cyanBright
+            ),
+            IntroAreaSummary(
+                title = "Sinaptik, Eksiklerim ve Derslerim",
+                subtitle = "30 saniyelik pratik turlarla bilgini pekiştir; eksik başlıkları ve ders saatlerini tek yerden takip et.",
+                icon = Icons.Rounded.Bolt,
+                accent = colors.amberBright
+            )
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF000000))
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 580.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 28.dp)
+                .testTag("guided_onboarding_flow"),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "kökiz ne işe yarar?",
+                    style = MaterialTheme.typography.displayMedium.copy(
+                        fontFamily = KokizWordmarkFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 32.sp,
+                        lineHeight = 40.sp
+                    ),
+                    color = Color(0xFFF8FAFC)
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text(
+                    text = "kökiz, yanlış cevabı yalnızca işaretlemek yerine hatanın kaynağındaki gizli varsayımı bulur, kavram yanılgısını adlandırır ve somut karşı örneklerle kalıcı olarak onarır.",
+                    style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
+                    color = Color(0xFFA1A1B5)
+                )
+
+                Spacer(modifier = Modifier.height(22.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    practiceAreas.forEach { area ->
+                        Surface(
+                            color = Color(0xFF0C0C10),
+                            shape = RoundedCornerShape(18.dp),
+                            border = BorderStroke(1.dp, Color(0xFF22222C)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(area.accent.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = area.icon,
+                                        contentDescription = null,
+                                        tint = area.accent,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = area.title,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = Color(0xFFF8FAFC)
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = area.subtitle,
+                                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                                        color = Color(0xFFA1A1B5)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(
+                    onClick = onBack,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, Color(0xFF2E2E3A)),
+                    modifier = Modifier
+                        .height(54.dp)
+                        .testTag("onboarding_prev_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Geri",
+                        tint = Color(0xFFD0D0DC),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Geri", color = Color(0xFFF8FAFC))
+                }
+
+                Button(
+                    onClick = onContinue,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.violet,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(54.dp)
+                        .testTag("intro_continue_cta")
+                ) {
+                    Text(
+                        text = "Devam Et",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StarryCrescentEntryStage(
+    onStartApp: () -> Unit
+) {
+    val colors = KokizThemeTokens.colors
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    var hasScrolledReveal by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(scrollState.value) {
+        if (scrollState.value > 16 && !hasScrolledReveal) {
+            hasScrolledReveal = true
+        }
+    }
+
+    val stars = remember {
+        List(76) { idx ->
+            // Deterministic pseudo-random sky coordinates
+            val h1 = ((idx * 73856093) xor (idx * 19349663)) and 0x7FFFFFFF
+            val h2 = ((idx * 83492791) xor (idx * 297121507)) and 0x7FFFFFFF
+            val h3 = ((idx * 49979687) xor (idx * 15485863)) and 0x7FFFFFFF
+            StarSpec(
+                xFraction = (h1 % 1000) / 1000f,
+                yFraction = (h2 % 1000) / 1000f,
+                radiusDp = 0.7f + ((h3 % 13) / 10f),
+                baseAlpha = 0.28f + ((h1 % 45) / 100f),
+                phaseRad = ((h2 % 628) / 100f),
+                speedFactor = if (idx % 3 == 0) 2f else 1f
+            )
+        }
+    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "starry_sky_twinkle")
+    val twinklePhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 4800, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "star_twinkle_phase"
+    )
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF000000))
+            .pointerInput(Unit) {
+                detectVerticalDragGestures { _, dragAmount ->
+                    if (kotlin.math.abs(dragAmount) > 10f && !hasScrolledReveal) {
+                        hasScrolledReveal = true
+                        scope.launch {
+                            scrollState.animateScrollTo(140)
+                        }
+                    }
+                }
+            }
+            .testTag("starry_crescent_screen")
+    ) {
+        val viewportHeight = maxHeight
+
+        // Pure black night sky with soft twinkling white stars + centered crisp white crescent
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawRect(color = Color(0xFF000000))
+
+            stars.forEach { star ->
+                val pulse = 0.55f + 0.45f * sin(twinklePhase * star.speedFactor + star.phaseRad)
+                val alpha = (star.baseAlpha * pulse).coerceIn(0.12f, 0.96f)
+                drawCircle(
+                    color = Color.White.copy(alpha = alpha),
+                    radius = star.radiusDp.dp.toPx(),
+                    center = Offset(size.width * star.xFraction, size.height * star.yFraction)
+                )
+            }
+
+            // Centered simple white crescent moon
+            val center = Offset(size.width * 0.5f, size.height * 0.45f)
+            val outerR = (minOf(size.width, size.height) * 0.21f).coerceIn(68.dp.toPx(), 118.dp.toPx())
+            val innerR = outerR * 0.84f
+            val innerCenter = Offset(center.x + outerR * 0.34f, center.y - outerR * 0.20f)
+
+            val outerPath = Path().apply {
+                addOval(Rect(center = center, radius = outerR))
+            }
+            val innerPath = Path().apply {
+                addOval(Rect(center = innerCenter, radius = innerR))
+            }
+            val crescentPath = Path.combine(PathOperation.Difference, outerPath, innerPath)
+
+            // Soft moon glow
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.08f), Color.Transparent),
+                    center = center,
+                    radius = outerR * 1.65f
+                ),
+                radius = outerR * 1.65f,
+                center = center
+            )
+
+            drawPath(path = crescentPath, color = Color.White)
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(viewportHeight + 160.dp),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                // Only "kökiz" centered cleanly in front of the white crescent
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(viewportHeight * 0.90f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "kökiz",
+                        style = MaterialTheme.typography.displayLarge.copy(
+                            fontFamily = KokizWordmarkFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 62.sp,
+                            lineHeight = 68.sp,
+                            letterSpacing = (-1.2).sp,
+                            shadow = Shadow(
+                                color = Color(0xE6000000),
+                                offset = Offset(0f, 3f),
+                                blurRadius = 18f
+                            )
+                        ),
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.testTag("starry_kokiz_wordmark")
+                    )
+                }
+
+                // Scroll-revealed "Haydi başlayalım" button
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = hasScrolledReveal,
+                    enter = fadeIn(animationSpec = tween(380, easing = FastOutSlowInEasing)) +
+                        slideInVertically(animationSpec = tween(380, easing = FastOutSlowInEasing)) { it / 2 },
+                    exit = fadeOut(animationSpec = tween(220)),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 28.dp, vertical = 54.dp)
+                ) {
+                    Button(
+                        onClick = onStartApp,
+                        shape = RoundedCornerShape(18.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.violet,
+                            contentColor = Color.White
+                        ),
+                        contentPadding = PaddingValues(horizontal = 28.dp, vertical = 16.dp),
+                        modifier = Modifier
+                            .widthIn(max = 420.dp)
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .testTag("starry_start_button")
+                    ) {
+                        Text(
+                            text = "Haydi başlayalım",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
             }
         }
     }
@@ -697,154 +697,42 @@ fun LandingScreen(
     onToggleKvkkConsent: (Boolean) -> Unit,
     onOpenLegalDocument: (LegalDocumentType) -> Unit
 ) {
+    @Suppress("UNUSED_EXPRESSION")
+    localMember
+
     val colors = KokizThemeTokens.colors
     var expandedFaqId by remember { mutableStateOf<String?>(DemoSeedData.faqItems.first().id) }
 
     Box(
         modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.TopCenter
+        contentAlignment = if (isSignedIn) Alignment.Center else Alignment.TopCenter
     ) {
-        Column(
-            modifier = Modifier
-                .widthIn(max = 660.dp)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            if (isSignedIn) {
-                // --- SIGNED-IN MEMBER PERSONALIZED HOME (NO LOGO IMAGE) ---
-                Spacer(modifier = Modifier.height(10.dp))
-
-                val memberWelcomeTitle = when {
-                    localMember != null -> "Hoş geldiniz ${localMember.firstName}"
-                    else -> "Hoş geldiniz, Bulut Üyesi"
-                }
-
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    AccentTag(
-                        text = "Kişisel Öğrenme Alanın",
-                        accentColor = colors.cyanBright,
-                        containerColor = colors.cyanContainer
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Text(
-                        text = memberWelcomeTitle,
-                        style = MaterialTheme.typography.displayMedium.copy(
-                            fontFamily = KokizWordmarkFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 36.sp,
-                            lineHeight = 44.sp
-                        ),
-                        color = colors.inkPrimary,
-                        modifier = Modifier.testTag("hero_welcome_greeting")
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = if (localMember != null) {
-                            "kökiz ile tüm teşhis ve onarım araçların sınırsız ve anonim yapay zekâ korumasıyla açık."
-                        } else {
-                            "kökiz öğrenme stüdyon ve ders ilerlemen hesabınla güvenle eşitleniyor."
-                        },
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = colors.inkSecondary
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(26.dp))
-
-                // --- PRIMARY STATUS BAR PIE CHART FOCUS ---
-                ProgressiveRevealSection {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        SectionHeading(
-                            eyebrow = "Status Bar • Çalışma Saatleri",
-                            title = "Ders Bazlı Durumun"
-                        )
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        SubjectPieStatusCard(
-                            subjects = userSubjects,
-                            onOpenDerslerim = { onNavigate(KokizDestination.DERSLERIM) },
-                            showTouchHint = true
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(22.dp))
-
-                Button(
-                    onClick = onStartLearning,
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.violet,
-                        contentColor = Color.White
-                    ),
-                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .testTag("hero_cta_basla")
-                ) {
-                    Text(
-                        text = stringResource(R.string.hero_cta_start),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { onNavigate(KokizDestination.DERSLERIM) },
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, colors.surfaceOutline),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("hero_cta_derslerim")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.PieChart,
-                            contentDescription = null,
-                            tint = colors.cyanBright,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Derslerim", color = colors.inkPrimary)
-                    }
-
-                    OutlinedButton(
-                        onClick = { onNavigate(KokizDestination.PROFIL) },
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, colors.surfaceOutline),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("hero_cta_profil")
-                    ) {
-                        Text("Profil ve Program", color = colors.inkPrimary)
-                    }
-                }
-            } else {
-                // --- GUEST CLEAN HOME HERO (NO LOGO IMAGE, WORDMARK + INTRO + HADI BASLAYALIM + SCROLL REVEAL) ---
+        if (isSignedIn) {
+            // Signed-in users see ONLY the subjects Pie Chart component cleanly without extra clutter
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 660.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 22.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                SubjectPieStatusCard(
+                    subjects = userSubjects,
+                    onOpenDerslerim = { onNavigate(KokizDestination.DERSLERIM) },
+                    showTouchHint = true
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 660.dp)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 22.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Spacer(modifier = Modifier.height(26.dp))
 
                 Text(
@@ -977,7 +865,6 @@ fun LandingScreen(
 
                 Spacer(modifier = Modifier.height(32.dp))
 
-                // --- CLICKABLE STATUS BAR (PIE CHART -> DERSLERIM) ---
                 ProgressiveRevealSection {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         SectionHeading(
@@ -994,20 +881,19 @@ fun LandingScreen(
                         )
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(40.dp))
+                Spacer(modifier = Modifier.height(40.dp))
 
-            // --- PROGRESSIVE FEATURE / TOOL CARDS (TESHIS -> DERIN ANALIZ -> PEKISTIRME -> MODULLER) ---
-            ProgressiveRevealSection {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                ProgressiveRevealSection {
                     SectionHeading(
                         eyebrow = "Öğrenme Stüdyosu",
                         title = "Teşhis, Derin Analiz ve Pekiştirme"
                     )
+                }
 
-                    Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
+                ProgressiveRevealSection(delayMillis = 20) {
                     FeatureToolCard(
                         title = "Akış",
                         tag = "1. Teşhis",
@@ -1019,263 +905,261 @@ fun LandingScreen(
                         onClick = { onNavigate(KokizDestination.AKIS) }
                     )
                 }
-            }
 
-            Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-            ProgressiveRevealSection(delayMillis = 50) {
-                FeatureToolCard(
-                    title = "kökiz Lab",
-                    tag = "2. Derin Analiz",
-                    description = stringResource(R.string.feature_lab_desc),
-                    icon = Icons.Rounded.Science,
-                    accentColor = colors.cyanBright,
-                    containerColor = colors.cyanContainer,
-                    testTag = "feature_card_lab",
-                    onClick = { onNavigate(KokizDestination.LAB) }
-                )
-            }
+                ProgressiveRevealSection(delayMillis = 50) {
+                    FeatureToolCard(
+                        title = "kökiz Lab",
+                        tag = "2. Derin Analiz",
+                        description = stringResource(R.string.feature_lab_desc),
+                        icon = Icons.Rounded.Science,
+                        accentColor = colors.cyanBright,
+                        containerColor = colors.cyanContainer,
+                        testTag = "feature_card_lab",
+                        onClick = { onNavigate(KokizDestination.LAB) }
+                    )
+                }
 
-            Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-            ProgressiveRevealSection(delayMillis = 80) {
-                FeatureToolCard(
-                    title = "Sinaptik",
-                    tag = "3. Pekiştirme",
-                    description = stringResource(R.string.feature_fetih_desc),
-                    icon = Icons.Rounded.Bolt,
-                    accentColor = colors.amberBright,
-                    containerColor = colors.amberContainer,
-                    testTag = "feature_card_fetih",
-                    onClick = { onNavigate(KokizDestination.FETIH) }
-                )
-            }
+                ProgressiveRevealSection(delayMillis = 80) {
+                    FeatureToolCard(
+                        title = "Sinaptik",
+                        tag = "3. Pekiştirme",
+                        description = stringResource(R.string.feature_fetih_desc),
+                        icon = Icons.Rounded.Bolt,
+                        accentColor = colors.amberBright,
+                        containerColor = colors.amberContainer,
+                        testTag = "feature_card_fetih",
+                        onClick = { onNavigate(KokizDestination.FETIH) }
+                    )
+                }
 
-            Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-            ProgressiveRevealSection(delayMillis = 90) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Surface(
-                        onClick = { onNavigate(KokizDestination.SAHNE_3D) },
-                        shape = RoundedCornerShape(22.dp),
-                        color = colors.surfaceCard,
-                        border = BorderStroke(1.dp, colors.cyan.copy(alpha = 0.28f)),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("feature_card_3d")
+                ProgressiveRevealSection(delayMillis = 90) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Column(modifier = Modifier.padding(18.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(colors.cyanContainer),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ViewInAr,
-                                    contentDescription = null,
-                                    tint = colors.cyanBright,
-                                    modifier = Modifier.size(21.dp)
+                        Surface(
+                            onClick = { onNavigate(KokizDestination.SAHNE_3D) },
+                            shape = RoundedCornerShape(22.dp),
+                            color = colors.surfaceCard,
+                            border = BorderStroke(1.dp, colors.cyan.copy(alpha = 0.28f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("feature_card_3d")
+                        ) {
+                            Column(modifier = Modifier.padding(18.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(colors.cyanContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ViewInAr,
+                                        contentDescription = null,
+                                        tint = colors.cyanBright,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text(
+                                    text = "3D Lab",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = colors.inkPrimary
+                                )
+                                Spacer(modifier = Modifier.height(5.dp))
+                                Text(
+                                    text = "İstediğin herhangi bir konuyu, akışı veya fizik sistemini 3B sahnede incele.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.inkSecondary
                                 )
                             }
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text(
-                                text = "3D Lab",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = colors.inkPrimary
-                            )
-                            Spacer(modifier = Modifier.height(5.dp))
-                            Text(
-                                text = "İstediğin herhangi bir konuyu, akışı veya fizik sistemini 3B sahnede incele.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.inkSecondary
-                            )
+                        }
+
+                        Surface(
+                            onClick = { onNavigate(KokizDestination.SOHBET) },
+                            shape = RoundedCornerShape(22.dp),
+                            color = colors.surfaceCard,
+                            border = BorderStroke(1.dp, colors.violet.copy(alpha = 0.28f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("feature_card_sohbet")
+                        ) {
+                            Column(modifier = Modifier.padding(18.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(colors.violetContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.Chat,
+                                        contentDescription = null,
+                                        tint = colors.violetBright,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text(
+                                    text = "kökiz Sohbet",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = colors.inkPrimary
+                                )
+                                Spacer(modifier = Modifier.height(5.dp))
+                                Text(
+                                    text = "Çok turlu Gemini Sokratik koçla anlık kavram sohbeti.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.inkSecondary
+                                )
+                            }
                         }
                     }
+                }
 
+                Spacer(modifier = Modifier.height(14.dp))
+
+                ProgressiveRevealSection(delayMillis = 90) {
                     Surface(
-                        onClick = { onNavigate(KokizDestination.SOHBET) },
+                        onClick = { onNavigate(KokizDestination.EKSIKLERIM) },
                         shape = RoundedCornerShape(22.dp),
                         color = colors.surfaceCard,
-                        border = BorderStroke(1.dp, colors.violet.copy(alpha = 0.28f)),
+                        border = BorderStroke(1.dp, colors.amber.copy(alpha = 0.26f)),
                         modifier = Modifier
-                            .weight(1f)
-                            .testTag("feature_card_sohbet")
+                            .fillMaxWidth()
+                            .testTag("feature_card_eksiklerim")
                     ) {
-                        Column(modifier = Modifier.padding(18.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(18.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(colors.violetContainer),
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(colors.amberContainer),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.Chat,
+                                    imageVector = Icons.Rounded.TrackChanges,
                                     contentDescription = null,
-                                    tint = colors.violetBright,
-                                    modifier = Modifier.size(21.dp)
+                                    tint = colors.amberBright,
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text(
-                                text = "kökiz Sohbet",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = colors.inkPrimary
-                            )
-                            Spacer(modifier = Modifier.height(5.dp))
-                            Text(
-                                text = "Çok turlu Gemini Sokratik koçla anlık kavram sohbeti.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.inkSecondary
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Eksiklerim ve Kişisel Notlar",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = colors.inkPrimary
+                                )
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Text(
+                                    text = "Ders bazlı eksik başlıklar, YouTube konu anlatım bağlantıları ve kalıcı notların.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.inkSecondary
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = colors.amberBright,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(40.dp))
 
-            ProgressiveRevealSection(delayMillis = 90) {
-                Surface(
-                    onClick = { onNavigate(KokizDestination.EKSIKLERIM) },
-                    shape = RoundedCornerShape(22.dp),
-                    color = colors.surfaceCard,
-                    border = BorderStroke(1.dp, colors.amber.copy(alpha = 0.26f)),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("feature_card_eksiklerim")
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(colors.amberContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.TrackChanges,
-                                contentDescription = null,
-                                tint = colors.amberBright,
-                                modifier = Modifier.size(22.dp)
-                            )
+                ProgressiveRevealSection {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SectionHeading(
+                            eyebrow = "Merak Edilenler",
+                            title = "Sık Sorulan Sorular"
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        KokizCard(contentPadding = PaddingValues(0.dp)) {
+                            DemoSeedData.faqItems.forEachIndexed { idx, faq ->
+                                val isExpanded = expandedFaqId == faq.id
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            expandedFaqId = if (isExpanded) null else faq.id
+                                        }
+                                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                                        .testTag("faq_item_${faq.id}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = faq.question,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = colors.inkPrimary,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Icon(
+                                            imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                            contentDescription = if (isExpanded) "Daralt" else "Genişlet",
+                                            tint = colors.violetBright
+                                        )
+                                    }
+                                    AnimatedVisibility(visible = isExpanded) {
+                                        Text(
+                                            text = faq.answer,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = colors.inkSecondary,
+                                            modifier = Modifier.padding(top = 12.dp)
+                                        )
+                                    }
+                                }
+                                if (idx < DemoSeedData.faqItems.lastIndex) {
+                                    HorizontalDivider(color = colors.surfaceOutlineSubtle)
+                                }
+                            }
                         }
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Eksiklerim ve Kişisel Notlar",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = colors.inkPrimary
-                            )
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = "Ders bazlı eksik başlıklar, YouTube konu anlatım bağlantıları ve kalıcı notların.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.inkSecondary
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = null,
-                            tint = colors.amberBright,
-                            modifier = Modifier.size(18.dp)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(40.dp))
+
+                ProgressiveRevealSection {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SectionHeading(
+                            eyebrow = "Yayın ve Veri Koruma Standartları",
+                            title = stringResource(R.string.kvkk_section_title)
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        LegalSecurityCenterCard(
+                            kvkkConsent = kvkkConsent,
+                            analyticsCookiesEnabled = analyticsCookiesEnabled,
+                            onToggleKvkkConsent = onToggleKvkkConsent,
+                            onOpenDocument = onOpenLegalDocument
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(44.dp))
             }
-
-            Spacer(modifier = Modifier.height(40.dp))
-
-            // --- HELP / FAQ SECTION ---
-            ProgressiveRevealSection {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    SectionHeading(
-                        eyebrow = "Merak Edilenler",
-                        title = "Sık Sorulan Sorular"
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    KokizCard(contentPadding = PaddingValues(0.dp)) {
-                        DemoSeedData.faqItems.forEachIndexed { idx, faq ->
-                            val isExpanded = expandedFaqId == faq.id
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        expandedFaqId = if (isExpanded) null else faq.id
-                                    }
-                                    .padding(horizontal = 20.dp, vertical = 16.dp)
-                                    .testTag("faq_item_${faq.id}")
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = faq.question,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = colors.inkPrimary,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Icon(
-                                        imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                        contentDescription = if (isExpanded) "Daralt" else "Genişlet",
-                                        tint = colors.violetBright
-                                    )
-                                }
-                                AnimatedVisibility(visible = isExpanded) {
-                                    Text(
-                                        text = faq.answer,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = colors.inkSecondary,
-                                        modifier = Modifier.padding(top = 12.dp)
-                                    )
-                                }
-                            }
-                            if (idx < DemoSeedData.faqItems.lastIndex) {
-                                HorizontalDivider(color = colors.surfaceOutlineSubtle)
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(40.dp))
-
-            // --- LEGAL & SECURITY CENTER FOOTER ---
-            ProgressiveRevealSection {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    SectionHeading(
-                        eyebrow = "Yayın ve Veri Koruma Standartları",
-                        title = stringResource(R.string.kvkk_section_title)
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    LegalSecurityCenterCard(
-                        kvkkConsent = kvkkConsent,
-                        analyticsCookiesEnabled = analyticsCookiesEnabled,
-                        onToggleKvkkConsent = onToggleKvkkConsent,
-                        onOpenDocument = onOpenLegalDocument
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(44.dp))
         }
     }
 }
