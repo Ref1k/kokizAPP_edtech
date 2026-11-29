@@ -1,0 +1,189 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidStringList(listVal, maxLen) {
+      return listVal is list &&
+        listVal.size() <= maxLen &&
+        (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.kvkkConsent is bool &&
+        isValidStringList(data.completedQuestionIds, 200) &&
+        data.duelBestScore is int &&
+        data.duelBestScore >= 0 &&
+        data.duelBestScore <= 100000 &&
+        data.duelCount is int &&
+        data.duelCount >= 0 &&
+        data.duelCount <= 100000 &&
+        isValidStringList(data.bookmarkedTopicIds, 100) &&
+        data.createdAt is timestamp &&
+        data.createdAt <= request.time &&
+        data.updatedAt is timestamp &&
+        data.updatedAt <= request.time;
+    }
+
+    function isValidMisconceptionGap(data, userId) {
+      return data.userId is string &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.questionId is string &&
+        data.questionId.size() >= 1 &&
+        data.questionId.size() <= 64 &&
+        data.topic is string &&
+        data.topic.size() >= 1 &&
+        data.topic.size() <= 120 &&
+        data.misconceptionName is string &&
+        data.misconceptionName.size() >= 1 &&
+        data.misconceptionName.size() <= 160 &&
+        data.rootHint is string &&
+        data.rootHint.size() >= 1 &&
+        data.rootHint.size() <= 500 &&
+        data.learningOutcome is string &&
+        data.learningOutcome.size() >= 1 &&
+        data.learningOutcome.size() <= 500 &&
+        data.status is string &&
+        data.status in ['active', 'repairing', 'repaired'] &&
+        data.source is string &&
+        data.source in ['akis', 'lab', 'fetih'] &&
+        (!('aiRepairSummary' in data) || (data.aiRepairSummary is string && data.aiRepairSummary.size() <= 1200)) &&
+        data.createdAt is timestamp &&
+        data.createdAt <= request.time &&
+        data.updatedAt is timestamp &&
+        data.updatedAt <= request.time;
+    }
+
+    function isValidLabSession(data, userId) {
+      return data.userId is string &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.mode is string &&
+        data.mode in ['ikna', 'kopma', 'otopsi'] &&
+        data.topic is string &&
+        data.topic.size() >= 1 &&
+        data.topic.size() <= 120 &&
+        data.misconceptionName is string &&
+        data.misconceptionName.size() >= 1 &&
+        data.misconceptionName.size() <= 160 &&
+        data.summary is string &&
+        data.summary.size() >= 1 &&
+        data.summary.size() <= 1500 &&
+        data.createdAt is timestamp &&
+        data.createdAt <= request.time &&
+        data.updatedAt is timestamp &&
+        data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll([
+          'userId', 'kvkkConsent', 'completedQuestionIds',
+          'duelBestScore', 'duelCount', 'bookmarkedTopicIds',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'kvkkConsent', 'completedQuestionIds',
+          'duelBestScore', 'duelCount', 'bookmarkedTopicIds',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'kvkkConsent', 'completedQuestionIds', 'duelBestScore',
+          'duelCount', 'bookmarkedTopicIds', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /misconceptions/{gapId} {
+        allow get: if isOwner(userId) && isValidId(gapId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(gapId) &&
+          incoming().keys().hasAll([
+            'userId', 'questionId', 'topic', 'misconceptionName',
+            'rootHint', 'learningOutcome', 'status', 'source',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'questionId', 'topic', 'misconceptionName',
+            'rootHint', 'learningOutcome', 'status', 'source',
+            'aiRepairSummary', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidMisconceptionGap(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(gapId) &&
+          isValidMisconceptionGap(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().questionId == existing().questionId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            // Action: Update remediation status or repair summary
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'aiRepairSummary', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(gapId);
+      }
+
+      match /labSessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(sessionId) &&
+          incoming().keys().hasAll([
+            'userId', 'mode', 'topic', 'misconceptionName',
+            'summary', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'mode', 'topic', 'misconceptionName',
+            'summary', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidLabSession(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+    }
+  }
+}

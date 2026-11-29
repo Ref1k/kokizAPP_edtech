@@ -1,0 +1,183 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Minimal KVKK-compliant learning progress and consent profile for a signed-in student (stores no name or email).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this profile."
+        },
+        "kvkkConsent": {
+          "type": "boolean",
+          "description": "Explicit user consent for anonymized AI cognitive diagnosis."
+        },
+        "completedQuestionIds": {
+          "type": "array",
+          "description": "Bounded list of mastered demo/flow question IDs."
+        },
+        "duelBestScore": {
+          "type": "integer",
+          "description": "Best score achieved in Fetih cognitive duel mode."
+        },
+        "duelCount": {
+          "type": "integer",
+          "description": "Total completed Fetih duels."
+        },
+        "bookmarkedTopicIds": {
+          "type": "array",
+          "description": "Bounded list of bookmarked Kütüphane card IDs."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on each update."
+        }
+      },
+      "required": [
+        "userId",
+        "kvkkConsent",
+        "completedQuestionIds",
+        "duelBestScore",
+        "duelCount",
+        "bookmarkedTopicIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MisconceptionGap": {
+      "title": "MisconceptionGap",
+      "description": "Diagnosed cognitive misconception entry tracked in Eksiklerim.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this misconception gap."
+        },
+        "questionId": {
+          "type": "string",
+          "description": "Identifier of the originating question or scenario."
+        },
+        "topic": {
+          "type": "string",
+          "description": "Subject/topic name such as Türev ve Mutlak Maksimum/Minimum."
+        },
+        "misconceptionName": {
+          "type": "string",
+          "description": "Named root cognitive misconception diagnosed for the student."
+        },
+        "rootHint": {
+          "type": "string",
+          "description": "Core conceptual hint targeting the root misconception."
+        },
+        "learningOutcome": {
+          "type": "string",
+          "description": "Target learning outcome to repair the misconception."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "repairing", "repaired"],
+          "description": "Remediation lifecycle status."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["akis", "lab", "fetih"],
+          "description": "Learning module where the misconception was detected."
+        },
+        "aiRepairSummary": {
+          "type": "string",
+          "description": "Optional anonymized AI repair explanation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on each update."
+        }
+      },
+      "required": [
+        "userId",
+        "questionId",
+        "topic",
+        "misconceptionName",
+        "rootHint",
+        "learningOutcome",
+        "status",
+        "source",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LabSession": {
+      "title": "LabSession",
+      "description": "Anonymized cognitive diagnostic session completed in kökiz Lab.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this lab session."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["ikna", "kopma", "otopsi"],
+          "description": "Lab mode: Beni İkna Et, Nerede Koptun, or Düşünce Otopsisi."
+        },
+        "topic": {
+          "type": "string",
+          "description": "Topic analyzed in the session."
+        },
+        "misconceptionName": {
+          "type": "string",
+          "description": "Diagnosed misconception label."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Structured cognitive diagnosis and repair note."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on each update."
+        }
+      },
+      "required": [
+        "userId",
+        "mode",
+        "topic",
+        "misconceptionName",
+        "summary",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User learning progress, bookmarks, duel stats, and KVKK consent toggle."
+    },
+    "/users/{userId}/misconceptions/{gapId}": {
+      "schema": { "$ref": "#/entities/MisconceptionGap" },
+      "description": "Per-user diagnosed cognitive misconceptions tracked in Eksiklerim."
+    },
+    "/users/{userId}/labSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/LabSession" },
+      "description": "Per-user completed kökiz Lab cognitive analysis logs."
+    }
+  }
+}

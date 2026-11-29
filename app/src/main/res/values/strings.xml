@@ -1,0 +1,48 @@
+<resources>
+    <string name="app_name">kökiz</string>
+
+    <!-- Navigation & Top Bar -->
+    <string name="nav_menu_open">Menüyü aç</string>
+    <string name="nav_ayarlar">Ayarlar</string>
+    <string name="nav_ana_menu">Ana Menü</string>
+    <string name="nav_derslerim">Derslerim</string>
+    <string name="nav_akis">Akış</string>
+    <string name="nav_kokiz_lab">kökiz Lab</string>
+    <string name="nav_sahne_3d">3D Sahne</string>
+    <string name="nav_kokiz_sohbet">kökiz Sohbet</string>
+    <string name="nav_eksiklerim">Eksiklerim</string>
+    <string name="nav_fetih">Sinaptik</string>
+    <string name="nav_kutubhane">Kütüphane</string>
+    <string name="nav_yardim_kvkk">Yardım / KVKK</string>
+
+    <!-- Auth Actions -->
+    <string name="action_sign_up">Üye Ol</string>
+    <string name="action_sign_in">Giriş Yap</string>
+    <string name="action_sign_out">Güvenli Çıkış</string>
+    <string name="action_google_continue">Google ile Devam Et</string>
+    <string name="action_guest_continue">Misafir Olarak 1 Kez Dene</string>
+    <string name="badge_guest_mode">Misafir</string>
+    <string name="badge_member_mode">Üye</string>
+
+    <!-- Hero & Landing -->
+    <string name="hero_tagline">kökiz, yanlış cevabın yalnızca sonucuna değil, ardındaki düşünme kırılmasına odaklanan kişisel öğrenme rehberidir. Kavram yanılgını adlandırır, somut karşı örneklerle açıklar ve sana özel adımlarla kalıcı biçimde onarır.</string>
+    <string name="hero_cta_start">Hadi Başlayalım</string>
+    <string name="hero_emblem_desc">kökiz bilişsel teşhis amblemi</string>
+
+    <!-- Feature Cards -->
+    <string name="feature_akis_desc">Seçtiğin cevabın ardındaki düşünme izini yakala, kök yanılgını net bir isimle tanı ve hedefli ipucuyla pekiştir.</string>
+    <string name="feature_lab_desc">Beni İkna Et, Nerede Koptun ve Düşünce Otopsisi ile akıl yürütmendeki tam kırılma noktasını keşfet.</string>
+    <string name="feature_fetih_desc">Kademene ve seçtiğin 3 alana göre sonsuz soruda sinaptik beyin ağını büyüt, 3 canla başla ve her 5 soruda +1 can kazan.</string>
+
+    <!-- Guest Trial Invite -->
+    <string name="guest_limit_headline">Ücretsiz deneme hakkını tamamladın</string>
+    <string name="guest_limit_message">Tüm özellikleri sınırsız kullanmak ve gelişimini kaydetmek için ücretsiz üye ol.</string>
+
+    <!-- KVKK, Legal & AI Transparency -->
+    <string name="kvkk_section_title">Yasal ve Güvenlik Merkezi</string>
+    <string name="ai_disclaimer_title">Yapay Zekâ Şeffaflık Bildirimi</string>
+    <string name="ai_disclaimer_body">kökiz yapay zekâ destekli bir öğrenme asistanıdır; ürettiği analizler hata yapabilir. Kritik akademik kararlarda temel kaynaklarla doğrulama önerilir.</string>
+    <string name="kvkk_membership_note">Üyelik tamamen ücretsizdir. Misafir olarak her aracı 1 kez deneyebilir, üye olarak tüm özelliklere sınırsız erişebilirsin. Yapay zekâ isteklerine adın, soyadın veya e-posta adresin kesinlikle gönderilmez.</string>
+    <string name="kvkk_consent_label">KVKK Anonim Yapay Zekâ İşleme Onayı</string>
+    <string name="kvkk_consent_sub">Çözüm açıklamalarının kişisel kimlik bilgileri arındırılarak analiz edilmesine onay veriyorum.</string>
+</resources>
