@@ -25,6 +25,10 @@ const KokizAppShell: React.FC = () => {
     finishLaunchWelcome,
     destination,
     navigate,
+    canGoBack,
+    canGoForward,
+    goBack,
+    goForward,
     localMember,
     isSignedIn,
     isCloudSynced,
@@ -175,6 +179,10 @@ const KokizAppShell: React.FC = () => {
         memberBadgeLabel={memberBadgeLabel}
         avatarUri={localMember?.avatarUri ?? null}
         memberInitials={memberInitials}
+        canGoBack={canGoBack}
+        canGoForward={canGoForward}
+        onGoBack={goBack}
+        onGoForward={goForward}
         onOpenDrawer={() => setDrawerOpen(true)}
         onToggleTheme={toggleThemeMode}
         onOpenProfileClick={() => navigate('profil')}

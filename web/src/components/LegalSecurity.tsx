@@ -147,7 +147,7 @@ export const LegalSecurityCenterCard: React.FC<{
           style={{
             width: 40,
             height: 40,
-            borderRadius: 12,
+            borderRadius: 8,
             background: 'var(--cyan-container)',
             color: 'var(--cyan-bright)',
             display: 'flex',
@@ -180,7 +180,7 @@ export const LegalSecurityCenterCard: React.FC<{
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 14,
-          borderRadius: 16,
+          borderRadius: 10,
           padding: '14px 16px'
         }}
       >
@@ -206,7 +206,7 @@ export const LegalSecurityCenterCard: React.FC<{
         style={{
           background: 'var(--bg-secondary)',
           border: '1px solid var(--surface-outline-subtle)',
-          borderRadius: 16,
+          borderRadius: 12,
           overflow: 'hidden'
         }}
       >

@@ -380,6 +380,45 @@ p {
   background: var(--surface-highlight);
 }
 
+.kokiz-nav-pair {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--surface-outline-subtle);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface-card) 86%, transparent);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.kokiz-nav-step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-right: 1px solid var(--surface-outline-subtle);
+  background: transparent;
+  color: var(--ink-primary);
+  cursor: pointer;
+  padding: 0;
+  transition: background 140ms ease, color 140ms ease, opacity 140ms ease;
+}
+
+.kokiz-nav-step-btn:last-child {
+  border-right: none;
+}
+
+.kokiz-nav-step-btn:hover:not(:disabled) {
+  background: var(--surface-highlight);
+}
+
+.kokiz-nav-step-btn:disabled {
+  color: var(--ink-tertiary);
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
 /* Responsive centered canvas up to 940px on tablet/desktop, 100% fluid on mobile */
 .kokiz-main-scroll {
   flex: 1;
@@ -993,6 +1032,23 @@ button.kokiz-row-item:hover {
 }
 
 @media (max-width: 520px) {
+  .kokiz-topbar-inner {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .kokiz-icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+  .kokiz-nav-step-btn {
+    width: 30px;
+    height: 30px;
+  }
+  .kokiz-btn-sm {
+    min-height: 38px;
+    padding: 6px 9px;
+    font-size: 12px;
+  }
   .kokiz-content {
     padding: 16px 16px 38px;
   }

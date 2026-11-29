@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   AiDiagnosisResult,
@@ -292,6 +292,10 @@ interface KokizContextValue {
 
   destination: KokizDestination;
   navigate: (dest: KokizDestination) => void;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  goBack: () => void;
+  goForward: () => void;
 
   cloudUser: User | null;
   localMember: LocalMemberProfile | null;
@@ -530,7 +534,15 @@ const INITIAL_SINAPTIK: SinaptikRunState = {
 
 export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [hasPassedLaunchWelcome, setHasPassedLaunchWelcome] = useState(false);
-  const [destination, setDestination] = useState<KokizDestination>('ana_menu');
+  const [navState, setNavState] = useState<{ history: KokizDestination[]; index: number }>({
+    history: ['ana_menu'],
+    index: 0
+  });
+  const navRef = useRef(navState);
+  navRef.current = navState;
+  const destination = navState.history[navState.index] ?? 'ana_menu';
+  const canGoBack = navState.index > 0;
+  const canGoForward = navState.index < navState.history.length - 1;
   const [cloudUser, setCloudUser] = useState<User | null>(null);
   const [localMember, setLocalMember] = useState<LocalMemberProfile | null>(() => readActiveLocalMember());
   const [rememberMe, setRememberMeState] = useState<boolean>(() => readRememberMePref());
@@ -751,20 +763,88 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     prefs.vibrationEnabled
   ]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.history.replaceState({ kokizIndex: 0, kokizDest: 'ana_menu' }, '');
+    } catch {
+      // Ignore history API restrictions
+    }
+    const onPopState = (event: PopStateEvent) => {
+      const idx = (event.state as { kokizIndex?: number } | null)?.kokizIndex;
+      if (typeof idx === 'number') {
+        const cur = navRef.current;
+        if (idx >= 0 && idx < cur.history.length && idx !== cur.index) {
+          kokizAudio.stopSpeaking();
+          const next = { history: cur.history, index: idx };
+          navRef.current = next;
+          setNavState(next);
+        }
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   const navigate = useCallback((dest: KokizDestination) => {
     kokizAudio.stopSpeaking();
-    setDestination(dest);
+    const cur = navRef.current;
+    if (cur.history[cur.index] === dest) return;
+    const nextHistory = [...cur.history.slice(0, cur.index + 1), dest];
+    const nextIndex = nextHistory.length - 1;
+    const next = { history: nextHistory, index: nextIndex };
+    navRef.current = next;
+    setNavState(next);
+    if (typeof window !== 'undefined') {
+      try {
+        window.history.pushState({ kokizIndex: nextIndex, kokizDest: dest }, '');
+      } catch {
+        // Ignore
+      }
+    }
+  }, []);
+
+  const goBack = useCallback(() => {
+    const cur = navRef.current;
+    if (cur.index <= 0) return;
+    kokizAudio.stopSpeaking();
+    const next = { history: cur.history, index: cur.index - 1 };
+    navRef.current = next;
+    setNavState(next);
+  }, []);
+
+  const goForward = useCallback(() => {
+    const cur = navRef.current;
+    if (cur.index >= cur.history.length - 1) return;
+    kokizAudio.stopSpeaking();
+    const next = { history: cur.history, index: cur.index + 1 };
+    navRef.current = next;
+    setNavState(next);
   }, []);
 
   const finishLaunchWelcome = useCallback((targetDest: KokizDestination = 'ana_menu') => {
     setHasPassedLaunchWelcome(true);
-    setDestination(targetDest);
+    const next: { history: KokizDestination[]; index: number } =
+      targetDest === 'ana_menu'
+        ? { history: ['ana_menu'], index: 0 }
+        : { history: ['ana_menu', targetDest], index: 1 };
+    navRef.current = next;
+    setNavState(next);
+    if (typeof window !== 'undefined') {
+      try {
+        window.history.replaceState({ kokizIndex: next.index, kokizDest: targetDest }, '');
+      } catch {
+        // Ignore
+      }
+    }
   }, []);
 
   const resetToWelcome = useCallback(() => {
     kokizAudio.stopSpeaking();
     setHasPassedLaunchWelcome(false);
-    setDestination('ana_menu');
+    const next: { history: KokizDestination[]; index: number } = { history: ['ana_menu'], index: 0 };
+    navRef.current = next;
+    setNavState(next);
   }, []);
 
   const hasUsedGuestTrial = useCallback(
@@ -1811,8 +1891,8 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setLabStudentInput(`Bu konuda '${gap.misconceptionName}' yanılgısına düştüm; kırılma noktamı görmek istiyorum.`);
     setLabAiResult(null);
     setLabAiError(null);
-    setDestination('kokiz_lab');
-  }, []);
+    navigate('kokiz_lab');
+  }, [navigate]);
 
   const openQuestionInLab = useCallback((q: QuestionCard) => {
     setLabModeState('kopma');
@@ -1831,8 +1911,8 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setLabStudentInput('');
     setLabAiResult(null);
     setLabAiError(null);
-    setDestination('kokiz_lab');
-  }, []);
+    navigate('kokiz_lab');
+  }, [navigate]);
 
   // --- 3D Lab ---
 
@@ -2201,6 +2281,10 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       resetToWelcome,
       destination,
       navigate,
+      canGoBack,
+      canGoForward,
+      goBack,
+      goForward,
       cloudUser,
       localMember,
       isSignedIn,
@@ -2438,6 +2522,10 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       resetToWelcome,
       destination,
       navigate,
+      canGoBack,
+      canGoForward,
+      goBack,
+      goForward,
       cloudUser,
       localMember,
       isSignedIn,

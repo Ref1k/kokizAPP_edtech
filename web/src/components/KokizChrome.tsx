@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import {
   Activity,
+  ArrowLeft,
+  ArrowRight,
   BookOpen,
   Box,
   Check,
@@ -98,6 +100,10 @@ export const KokizTopBar: React.FC<{
   memberBadgeLabel: string;
   avatarUri: string | null;
   memberInitials: string;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  onGoBack: () => void;
+  onGoForward: () => void;
   onOpenDrawer: () => void;
   onToggleTheme: () => void;
   onOpenProfileClick: () => void;
@@ -110,6 +116,10 @@ export const KokizTopBar: React.FC<{
   memberBadgeLabel,
   avatarUri,
   memberInitials,
+  canGoBack,
+  canGoForward,
+  onGoBack,
+  onGoForward,
   onOpenDrawer,
   onToggleTheme,
   onOpenProfileClick,
@@ -125,6 +135,13 @@ export const KokizTopBar: React.FC<{
       <Sun size={20} style={{ color: 'var(--cyan-bright)' }} />
     );
 
+  const breadcrumbLabel =
+    currentDestination === 'kokiz_lab'
+      ? 'Lab'
+      : currentDestination === 'kokiz_sohbet'
+        ? 'Sohbet'
+        : DESTINATION_LABELS[currentDestination];
+
   return (
     <header className="kokiz-topbar">
       <div className="kokiz-topbar-inner">
@@ -139,28 +156,54 @@ export const KokizTopBar: React.FC<{
             <Menu size={22} />
           </button>
 
+          <div className="kokiz-nav-pair" role="group" aria-label="Sayfa gezinme kontrolleri">
+            <button
+              type="button"
+              className="kokiz-nav-step-btn"
+              onClick={onGoBack}
+              disabled={!canGoBack}
+              aria-label="Geri git"
+              title="Geri"
+              data-testid="nav_back_button"
+            >
+              <ArrowLeft size={16} />
+            </button>
+            <button
+              type="button"
+              className="kokiz-nav-step-btn"
+              onClick={onGoForward}
+              disabled={!canGoForward}
+              aria-label="İleri git"
+              title="İleri"
+              data-testid="nav_forward_button"
+            >
+              <ArrowRight size={16} />
+            </button>
+          </div>
+
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 8,
+              gap: 6,
               minWidth: 0,
-              overflow: 'hidden'
+              overflow: 'hidden',
+              marginLeft: 2
             }}
           >
-            <KokizWordmarkImg height={currentDestination === 'ana_menu' ? 25 : 20} />
+            <KokizWordmarkImg height={currentDestination === 'ana_menu' ? 23 : 19} />
             {currentDestination !== 'ana_menu' && (
               <>
                 <span
                   className="font-mono"
-                  style={{ color: 'var(--ink-tertiary)', fontSize: 14, flexShrink: 0 }}
+                  style={{ color: 'var(--ink-tertiary)', fontSize: 13, flexShrink: 0 }}
                 >
                   /
                 </span>
                 <span
                   className="font-headline"
                   style={{
-                    fontSize: 15,
+                    fontSize: 14.5,
                     lineHeight: '22px',
                     fontWeight: 600,
                     color: 'var(--ink-primary)',
@@ -169,7 +212,7 @@ export const KokizTopBar: React.FC<{
                     textOverflow: 'ellipsis'
                   }}
                 >
-                  {DESTINATION_LABELS[currentDestination]}
+                  {breadcrumbLabel}
                 </span>
               </>
             )}
@@ -386,8 +429,22 @@ export const KokizDrawerSheet: React.FC<{
                 >
                   {icon}
                 </span>
-                <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {item.label}
+                <span style={{ flex: 1, display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, overflow: 'hidden' }}>
+                  {item.id === 'kokiz_lab' ? (
+                    <>
+                      <KokizWordmarkImg height={15} />
+                      <span>Lab</span>
+                    </>
+                  ) : item.id === 'kokiz_sohbet' ? (
+                    <>
+                      <KokizWordmarkImg height={15} />
+                      <span>Sohbet</span>
+                    </>
+                  ) : (
+                    <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {item.label}
+                    </span>
+                  )}
                 </span>
                 {item.id === 'eksiklerim' && activeGapCount > 0 && (
                   <span
@@ -857,7 +914,7 @@ export const KokizAuthSheet: React.FC<{
                   alignItems: 'center',
                   gap: 10,
                   padding: '8px 12px',
-                  borderRadius: 12,
+                  borderRadius: 8,
                   border: '1px solid var(--surface-outline-subtle)',
                   background: 'var(--surface-card)',
                   cursor: 'pointer',
@@ -896,7 +953,7 @@ export const KokizAuthSheet: React.FC<{
                     className="kokiz-card"
                     style={{
                       padding: 12,
-                      borderRadius: 14,
+                      borderRadius: 10,
                       borderColor: kvkkChecked
                         ? 'color-mix(in srgb, var(--violet) 55%, transparent)'
                         : 'var(--surface-outline)',
@@ -956,7 +1013,7 @@ export const KokizAuthSheet: React.FC<{
                   style={{
                     background: 'var(--danger-container)',
                     border: '1px solid color-mix(in srgb, var(--danger) 50%, transparent)',
-                    borderRadius: 12,
+                    borderRadius: 8,
                     padding: 12,
                     fontSize: 12,
                     color: 'var(--ink-primary)'

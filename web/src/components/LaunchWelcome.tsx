@@ -412,12 +412,15 @@ export const KokizLaunchWelcomeScreen: React.FC<{
         transition: 'opacity 260ms cubic-bezier(0.22, 1, 0.36, 1), transform 260ms cubic-bezier(0.22, 1, 0.36, 1)'
       }}
     >
-      <StarryCrescentEntryStage onStartApp={handleComplete} />
+      <StarryCrescentEntryStage onBack={() => setStage(1)} onStartApp={handleComplete} />
     </div>
   );
 };
 
-const StarryCrescentEntryStage: React.FC<{ onStartApp: () => void }> = ({ onStartApp }) => {
+const StarryCrescentEntryStage: React.FC<{ onBack: () => void; onStartApp: () => void }> = ({
+  onBack,
+  onStartApp
+}) => {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const touchStartYRef = useRef<number | null>(null);
@@ -588,6 +591,29 @@ const StarryCrescentEntryStage: React.FC<{ onStartApp: () => void }> = ({ onStar
           zIndex: 1
         }}
       />
+
+      <button
+        type="button"
+        onClick={onBack}
+        className="kokiz-btn kokiz-btn-outline kokiz-btn-sm"
+        style={{
+          position: 'fixed',
+          top: 16,
+          left: 16,
+          zIndex: 5,
+          minHeight: 40,
+          height: 40,
+          padding: '6px 12px',
+          background: 'rgba(9, 9, 13, 0.72)',
+          borderColor: '#2E2E3A',
+          color: '#E6E7F2',
+          backdropFilter: 'blur(10px)'
+        }}
+        data-testid="starry_prev_button"
+      >
+        <ArrowLeft size={16} />
+        <span>Geri</span>
+      </button>
 
       <div
         style={{

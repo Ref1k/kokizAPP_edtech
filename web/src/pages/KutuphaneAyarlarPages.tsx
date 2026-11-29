@@ -379,7 +379,7 @@ export const AyarlarPage: React.FC = () => {
                 onClick={() => setThemeMode(opt.mode)}
                 style={{
                   minHeight: 54,
-                  borderRadius: 14,
+                  borderRadius: 8,
                   padding: '8px',
                   background: active ? 'var(--violet-container)' : 'var(--bg-secondary)',
                   border: `${active ? '1.5px' : '1px'} solid ${
@@ -391,7 +391,7 @@ export const AyarlarPage: React.FC = () => {
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 4,
-                  fontFamily: 'Nunito, sans-serif',
+                  fontFamily: 'Space Grotesk, Plus Jakarta Sans, sans-serif',
                   fontSize: 12,
                   fontWeight: 600,
                   cursor: 'pointer'
