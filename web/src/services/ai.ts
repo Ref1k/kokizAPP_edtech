@@ -19,7 +19,12 @@ import { DEFAULT_3D_SCENE } from '../data/seedData';
 import { getFirebaseApp } from './firebase';
 import { anonymizeForAi, AnonymousMemberTokens } from './security';
 
-const AI_MODEL = 'gemini-2.5-flash';
+const AI_MODELS = [
+  'gemini-3.8-flash',
+  'gemini-3.8-pro',
+  'gemini-2.5-pro',
+  'gemini-2.0-flash'
+] as const;
 const AI_REQUEST_TIMEOUT_MS = 25000;
 const SESSION_API_KEY_STORAGE = 'kokiz_session_gemini_api_key';
 let inMemorySessionApiKey = '';
@@ -112,13 +117,13 @@ export function getAiRuntimeStatus(): AiRuntimeStatus {
   return { mode: 'demo', hasLiveAi: false, label: 'Demo Modu' };
 }
 
-function getAiModel(systemInstruction?: string) {
+function getAiModel(modelName: string, systemInstruction?: string) {
   const app = getFirebaseApp();
   if (!app) return null;
   try {
     const ai = getAI(app, { backend: new GoogleAIBackend() });
     return getGenerativeModel(ai, {
-      model: AI_MODEL,
+      model: modelName,
       ...(systemInstruction ? { systemInstruction } : {})
     });
   } catch {
@@ -141,9 +146,10 @@ export class GeminiApiError extends Error {
   }
 }
 
-function formatGeminiHttpError(status: number, apiMessage?: string): string {
+function formatGeminiHttpError(status: number, apiMessage?: string, modelName?: string): string {
   const trimmed = apiMessage?.trim();
   const detail = trimmed ? ` — ${trimmed.slice(0, 140)}` : '';
+  const modelLabel = modelName || AI_MODELS[0];
   if (status === 400) {
     return `HTTP 400: Geçersiz istek veya model parametresi${detail}`;
   }
@@ -151,29 +157,45 @@ function formatGeminiHttpError(status: number, apiMessage?: string): string {
     return `HTTP ${status}: API anahtarı geçersiz veya yetkisiz${detail}`;
   }
   if (status === 404) {
-    return `HTTP 404: Model (${AI_MODEL}) bulunamadı${detail}`;
+    return `HTTP 404: Model (${modelLabel}) bulunamadı veya erişilemiyor${detail}`;
   }
   if (status === 429) {
-    return `HTTP 429: Kota veya hız sınırı aşıldı; kısa süre sonra tekrar dene${detail}`;
+    return `HTTP 429: Kota veya hız sınırı aşıldı (${modelLabel})${detail}`;
   }
   return `HTTP ${status}: Gemini API isteği başarısız oldu${detail}`;
 }
 
-async function fetchGeminiWithKey(
+function isRetryableModelStatus(status?: number): boolean {
+  return status === 404 || status === 429;
+}
+
+function extractFirebaseErrorStatus(err: unknown): number | undefined {
+  if (err && typeof err === 'object') {
+    const maybeStatus = (err as { status?: unknown; httpStatus?: unknown }).status ??
+      (err as { httpStatus?: unknown }).httpStatus;
+    if (typeof maybeStatus === 'number' && Number.isFinite(maybeStatus)) {
+      return maybeStatus;
+    }
+  }
+  if (err instanceof Error) {
+    const match = err.message.match(/\b(400|401|403|404|429|500|502|503)\b/);
+    if (match) return Number(match[1]);
+    const lower = err.message.toLowerCase();
+    if (lower.includes('not found') || lower.includes('not_found')) return 404;
+    if (lower.includes('quota') || lower.includes('rate limit') || lower.includes('resource_exhausted')) {
+      return 429;
+    }
+  }
+  return undefined;
+}
+
+async function fetchGeminiForModel(
   apiKey: string,
+  modelName: string,
   systemInstruction: string,
   contents: GeminiTurn[],
   options?: { jsonMode?: boolean; temperature?: number }
 ): Promise<string> {
-  const cleanedKey = apiKey.trim();
-  if (!cleanedKey) {
-    throw new GeminiApiError(
-      'API anahtarı boş: VITE_GEMINI_API_KEY tanımlı değil veya Ayarlar üzerinden oturum anahtarı girilmedi.'
-    );
-  }
-  if (typeof fetch !== 'function') {
-    throw new GeminiApiError('Bu tarayıcı ortamında fetch API kullanılamıyor.');
-  }
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timeoutId = controller
     ? globalThis.setTimeout(() => controller.abort(), AI_REQUEST_TIMEOUT_MS)
@@ -189,12 +211,12 @@ async function fetchGeminiWithKey(
     }
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${AI_MODEL}:generateContent`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`,
       {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-goog-api-key': cleanedKey
+          'x-goog-api-key': apiKey
         },
         signal: controller?.signal,
         body: JSON.stringify({
@@ -213,7 +235,10 @@ async function fetchGeminiWithKey(
       } catch {
         // Ignore non-JSON error body
       }
-      throw new GeminiApiError(formatGeminiHttpError(response.status, apiMessage), response.status);
+      throw new GeminiApiError(
+        formatGeminiHttpError(response.status, apiMessage, modelName),
+        response.status
+      );
     }
 
     const data = (await response.json()) as {
@@ -248,6 +273,49 @@ async function fetchGeminiWithKey(
   }
 }
 
+async function fetchGeminiWithKey(
+  apiKey: string,
+  systemInstruction: string,
+  contents: GeminiTurn[],
+  options?: { jsonMode?: boolean; temperature?: number }
+): Promise<string> {
+  const cleanedKey = apiKey.trim();
+  if (!cleanedKey) {
+    throw new GeminiApiError(
+      'API anahtarı boş: VITE_GEMINI_API_KEY tanımlı değil veya Ayarlar üzerinden oturum anahtarı girilmedi.'
+    );
+  }
+  if (typeof fetch !== 'function') {
+    throw new GeminiApiError('Bu tarayıcı ortamında fetch API kullanılamıyor.');
+  }
+
+  let lastError: GeminiApiError | null = null;
+  for (let i = 0; i < AI_MODELS.length; i++) {
+    const modelName = AI_MODELS[i];
+    try {
+      return await fetchGeminiForModel(
+        cleanedKey,
+        modelName,
+        systemInstruction,
+        contents,
+        options
+      );
+    } catch (err) {
+      if (err instanceof GeminiApiError) {
+        lastError = err;
+        const hasMoreModels = i < AI_MODELS.length - 1;
+        if (isRetryableModelStatus(err.status) && hasMoreModels) {
+          continue;
+        }
+        throw err;
+      }
+      throw err;
+    }
+  }
+
+  throw lastError ?? new GeminiApiError('Gemini API isteği tüm modellerde başarısız oldu.');
+}
+
 async function generateWithHybridAi(
   systemInstruction: string,
   prompt: string,
@@ -260,19 +328,35 @@ async function generateWithHybridAi(
     return await fetchGeminiWithKey(key, systemInstruction, contents, options);
   }
 
-  const model = getAiModel(systemInstruction);
-  if (model) {
-    try {
-      const res = await model.generateContent(prompt);
-      const text = res.response.text().trim();
-      if (text) return text;
-      throw new GeminiApiError('Firebase AI boş yanıt döndürdü.');
-    } catch (err) {
-      if (err instanceof GeminiApiError) throw err;
-      throw new GeminiApiError(
-        `Firebase AI hatası: ${err instanceof Error ? err.message : 'İstek başarısız oldu.'}`
-      );
+  if (getFirebaseApp()) {
+    let lastError: GeminiApiError | null = null;
+    for (let i = 0; i < AI_MODELS.length; i++) {
+      const modelName = AI_MODELS[i];
+      const model = getAiModel(modelName, systemInstruction);
+      if (!model) continue;
+      try {
+        const res = await model.generateContent(prompt);
+        const text = res.response.text().trim();
+        if (text) return text;
+        throw new GeminiApiError('Firebase AI boş yanıt döndürdü.');
+      } catch (err) {
+        const status = err instanceof GeminiApiError ? err.status : extractFirebaseErrorStatus(err);
+        const message =
+          err instanceof GeminiApiError
+            ? err.message
+            : status
+              ? formatGeminiHttpError(status, err instanceof Error ? err.message : undefined, modelName)
+              : `Firebase AI hatası: ${err instanceof Error ? err.message : 'İstek başarısız oldu.'}`;
+        const wrapped = new GeminiApiError(message, status);
+        lastError = wrapped;
+        const hasMoreModels = i < AI_MODELS.length - 1;
+        if (isRetryableModelStatus(status) && hasMoreModels) {
+          continue;
+        }
+        throw wrapped;
+      }
     }
+    if (lastError) throw lastError;
   }
 
   throw new GeminiApiError(
@@ -296,27 +380,43 @@ async function generateMultiTurnChatWithHybridAi(
     });
   }
 
-  const model = getAiModel(systemInstruction);
-  if (model) {
-    try {
-      if (turns.length > 1) {
-        const chat = model.startChat({ history: turns.slice(0, -1) });
-        const latest = turns[turns.length - 1]?.parts?.[0]?.text || '';
-        const res = await chat.sendMessage(latest);
-        const text = res.response.text().trim();
-        if (text) return text;
-      } else {
-        const res = await model.generateContent(turns[0]?.parts?.[0]?.text || '');
-        const text = res.response.text().trim();
-        if (text) return text;
+  if (getFirebaseApp()) {
+    let lastError: GeminiApiError | null = null;
+    for (let i = 0; i < AI_MODELS.length; i++) {
+      const modelName = AI_MODELS[i];
+      const model = getAiModel(modelName, systemInstruction);
+      if (!model) continue;
+      try {
+        if (turns.length > 1) {
+          const chat = model.startChat({ history: turns.slice(0, -1) });
+          const latest = turns[turns.length - 1]?.parts?.[0]?.text || '';
+          const res = await chat.sendMessage(latest);
+          const text = res.response.text().trim();
+          if (text) return text;
+        } else {
+          const res = await model.generateContent(turns[0]?.parts?.[0]?.text || '');
+          const text = res.response.text().trim();
+          if (text) return text;
+        }
+        throw new GeminiApiError('Firebase AI sohbet yanıtı boş.');
+      } catch (err) {
+        const status = err instanceof GeminiApiError ? err.status : extractFirebaseErrorStatus(err);
+        const message =
+          err instanceof GeminiApiError
+            ? err.message
+            : status
+              ? formatGeminiHttpError(status, err instanceof Error ? err.message : undefined, modelName)
+              : `Firebase AI hatası: ${err instanceof Error ? err.message : 'Sohbet isteği başarısız oldu.'}`;
+        const wrapped = new GeminiApiError(message, status);
+        lastError = wrapped;
+        const hasMoreModels = i < AI_MODELS.length - 1;
+        if (isRetryableModelStatus(status) && hasMoreModels) {
+          continue;
+        }
+        throw wrapped;
       }
-      throw new GeminiApiError('Firebase AI sohbet yanıtı boş.');
-    } catch (err) {
-      if (err instanceof GeminiApiError) throw err;
-      throw new GeminiApiError(
-        `Firebase AI hatası: ${err instanceof Error ? err.message : 'Sohbet isteği başarısız oldu.'}`
-      );
     }
+    if (lastError) throw lastError;
   }
 
   throw new GeminiApiError(
