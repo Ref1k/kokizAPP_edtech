@@ -82,8 +82,10 @@ import com.example.ui.screens.YardimKvkkScreen
 import com.example.ui.theme.KokizTheme
 import com.example.viewmodel.KokizViewModel
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -128,8 +130,16 @@ private fun KokizAppRoot(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
-    val auth = remember { Firebase.auth }
-    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
+    val auth = remember(context) {
+        runCatching {
+            if (FirebaseApp.getApps(context).isEmpty()) {
+                FirebaseApp.initializeApp(context)
+            }
+            if (FirebaseApp.getApps(context).isNotEmpty()) Firebase.auth else null
+        }.getOrNull()
+    }
+    val authFlow = remember(auth) { auth?.authStateFlow() ?: flowOf(null) }
+    val currentUser by authFlow.collectAsStateWithLifecycle(initialValue = auth?.currentUser)
 
     val viewModel: KokizViewModel = viewModel(
         factory = viewModelFactory {
@@ -137,13 +147,22 @@ private fun KokizAppRoot(
                 val app = checkNotNull(this[APPLICATION_KEY]) {
                     "APPLICATION_KEY missing from CreationExtras"
                 }
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val cloudDb = FirebaseFirestore.getInstance(databaseId)
+                val cloudDb = runCatching {
+                    if (FirebaseApp.getApps(app).isEmpty()) {
+                        FirebaseApp.initializeApp(app)
+                    }
+                    if (FirebaseApp.getApps(app).isNotEmpty()) {
+                        val databaseId = app.getString(R.string.firestore_database_id)
+                        FirebaseFirestore.getInstance(databaseId)
+                    } else {
+                        null
+                    }
+                }.getOrNull()
                 val localPrefs = LocalPreferencesRepository(app)
                 val localDb = KokizLocalDatabase.getInstance(app)
                 KokizViewModel(
                     appContext = app.applicationContext,
-                    firestoreRepository = KokizFirestoreRepository(cloudDb),
+                    firestoreRepository = KokizFirestoreRepository(db = cloudDb, auth = auth),
                     aiRepository = KokizAiRepository(),
                     chatRepository = KokizChatRepository(),
                     localMemberRepository = LocalMemberRepository(

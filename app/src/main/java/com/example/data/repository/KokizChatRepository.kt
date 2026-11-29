@@ -129,7 +129,12 @@ class KokizChatRepository {
         val cleanPrompt = userPrompt.trim().take(1200)
         require(cleanPrompt.isNotEmpty()) { "Mesaj boş olamaz." }
 
-        val model = modelFor(role)
+        val model = try {
+            modelFor(role)
+        } catch (e: Exception) {
+            Log.w(CHAT_TAG, "Firebase AI chat unavailable (${e.message})")
+            throw Exception("Yapay zekâ servisi şu an çevrimdışı veya yapılandırılmamış; Akış ve Demo modlarıyla çalışabilirsin.")
+        }
         val firebaseHistory = buildValidHistory(history)
         val requestContents: List<Content> = firebaseHistory + content(role = "user") {
             text(cleanPrompt)

@@ -10,6 +10,7 @@ import com.example.data.model.LabSessionDoc
 import com.example.data.model.MisconceptionGapDoc
 import com.example.data.model.UserProfileDoc
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
@@ -26,17 +27,32 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
 class KokizFirestoreRepository(
-    private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val db: FirebaseFirestore?,
+    private val auth: FirebaseAuth? = runCatching { Firebase.auth }.getOrNull()
 ) {
     constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        )
+        db = runCatching {
+            val appCtx = context.applicationContext
+            if (FirebaseApp.getApps(appCtx).isEmpty()) {
+                FirebaseApp.initializeApp(appCtx)
+            }
+            if (FirebaseApp.getApps(appCtx).isNotEmpty()) {
+                FirebaseFirestore.getInstance(appCtx.getString(R.string.firestore_database_id))
+            } else {
+                null
+            }
+        }.getOrNull(),
+        auth = runCatching { Firebase.auth }.getOrNull()
     )
 
+    private fun requireDb(): FirebaseFirestore {
+        return checkNotNull(db) {
+            "Bulut veritabanı bu cihazda yapılandırılmamış; misafir/yerel mod aktif."
+        }
+    }
+
     private fun requireUserId(): String {
-        val uid = auth.currentUser?.uid
+        val uid = auth?.currentUser?.uid
         check(!uid.isNullOrBlank()) {
             "User must be signed in with Google before accessing Firestore."
         }
@@ -45,9 +61,14 @@ class KokizFirestoreRepository(
 
     fun observeProfile(userId: String): Flow<UserProfileDoc?> = flow {
         require(userId.isNotBlank()) { "userId must not be blank" }
+        val firestore = db
+        if (firestore == null) {
+            emit(null)
+            return@flow
+        }
         val path = "users/$userId"
         emitAll(
-            db.collection("users").document(userId)
+            firestore.collection("users").document(userId)
                 .snapshots()
                 .map { snapshot ->
                     if (snapshot.exists()) {
@@ -65,7 +86,7 @@ class KokizFirestoreRepository(
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
                     val toLog = firestoreError ?: (error as? Exception)
-                    if (toLog != null && auth.currentUser?.uid == userId) {
+                    if (toLog != null && auth?.currentUser?.uid == userId) {
                         handleFirestoreError(toLog, OperationType.GET, path)
                     }
                     throw error
@@ -75,9 +96,14 @@ class KokizFirestoreRepository(
 
     fun observeMisconceptions(userId: String): Flow<List<MisconceptionGapDoc>> = flow {
         require(userId.isNotBlank()) { "userId must not be blank" }
+        val firestore = db
+        if (firestore == null) {
+            emit(emptyList())
+            return@flow
+        }
         val path = "users/$userId/misconceptions"
         emitAll(
-            db.collection("users").document(userId).collection("misconceptions")
+            firestore.collection("users").document(userId).collection("misconceptions")
                 .snapshots()
                 .map { snapshot ->
                     snapshot.toObjects(
@@ -91,7 +117,7 @@ class KokizFirestoreRepository(
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
                     val toLog = firestoreError ?: (error as? Exception)
-                    if (toLog != null && auth.currentUser?.uid == userId) {
+                    if (toLog != null && auth?.currentUser?.uid == userId) {
                         handleFirestoreError(toLog, OperationType.LIST, path)
                     }
                     throw error
@@ -101,9 +127,14 @@ class KokizFirestoreRepository(
 
     fun observeLabSessions(userId: String): Flow<List<LabSessionDoc>> = flow {
         require(userId.isNotBlank()) { "userId must not be blank" }
+        val firestore = db
+        if (firestore == null) {
+            emit(emptyList())
+            return@flow
+        }
         val path = "users/$userId/labSessions"
         emitAll(
-            db.collection("users").document(userId).collection("labSessions")
+            firestore.collection("users").document(userId).collection("labSessions")
                 .snapshots()
                 .map { snapshot ->
                     snapshot.toObjects(
@@ -117,7 +148,7 @@ class KokizFirestoreRepository(
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
                     val toLog = firestoreError ?: (error as? Exception)
-                    if (toLog != null && auth.currentUser?.uid == userId) {
+                    if (toLog != null && auth?.currentUser?.uid == userId) {
                         handleFirestoreError(toLog, OperationType.LIST, path)
                     }
                     throw error
@@ -128,8 +159,9 @@ class KokizFirestoreRepository(
     suspend fun ensureUserProfile(initialKvkkConsent: Boolean): Result<Unit> {
         var path = "users/unauthenticated"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
-            val docRef = db.collection("users").document(uid)
+            val docRef = firestore.collection("users").document(uid)
             path = docRef.path
             val snapshot = docRef.get().await()
             if (!snapshot.exists()) {
@@ -158,7 +190,7 @@ class KokizFirestoreRepository(
         var path = "users/unauthenticated"
         return try {
             val uid = requireUserId()
-            val docRef = db.collection("users").document(uid)
+            val docRef = requireDb().collection("users").document(uid)
             path = docRef.path
             ensureUserProfile(consent).getOrThrow()
             docRef.update(
@@ -180,7 +212,7 @@ class KokizFirestoreRepository(
         var path = "users/unauthenticated"
         return try {
             val uid = requireUserId()
-            val docRef = db.collection("users").document(uid)
+            val docRef = requireDb().collection("users").document(uid)
             path = docRef.path
             ensureUserProfile(true).getOrThrow()
             docRef.update(
@@ -202,7 +234,7 @@ class KokizFirestoreRepository(
         var path = "users/unauthenticated"
         return try {
             val uid = requireUserId()
-            val docRef = db.collection("users").document(uid)
+            val docRef = requireDb().collection("users").document(uid)
             path = docRef.path
             ensureUserProfile(true).getOrThrow()
             docRef.update(
@@ -224,7 +256,7 @@ class KokizFirestoreRepository(
         var path = "users/unauthenticated"
         return try {
             val uid = requireUserId()
-            val docRef = db.collection("users").document(uid)
+            val docRef = requireDb().collection("users").document(uid)
             path = docRef.path
             ensureUserProfile(true).getOrThrow()
             docRef.update(
@@ -255,7 +287,7 @@ class KokizFirestoreRepository(
         var path = "users/unauthenticated/misconceptions"
         return try {
             val uid = requireUserId()
-            val docRef = db.collection("users").document(uid)
+            val docRef = requireDb().collection("users").document(uid)
                 .collection("misconceptions").document()
             path = docRef.path
             val safeSource = if (source in setOf("akis", "lab", "fetih")) source else "akis"
@@ -292,7 +324,7 @@ class KokizFirestoreRepository(
         return try {
             val uid = requireUserId()
             require(gapId.isNotBlank()) { "Gap ID must not be blank" }
-            val docRef = db.collection("users").document(uid)
+            val docRef = requireDb().collection("users").document(uid)
                 .collection("misconceptions").document(gapId)
             path = docRef.path
             val updates = mutableMapOf<String, Any>(
@@ -317,7 +349,7 @@ class KokizFirestoreRepository(
         return try {
             val uid = requireUserId()
             require(gapId.isNotBlank()) { "Gap ID must not be blank" }
-            val docRef = db.collection("users").document(uid)
+            val docRef = requireDb().collection("users").document(uid)
                 .collection("misconceptions").document(gapId)
             path = docRef.path
             docRef.delete().await()
@@ -339,7 +371,7 @@ class KokizFirestoreRepository(
         var path = "users/unauthenticated/labSessions"
         return try {
             val uid = requireUserId()
-            val docRef = db.collection("users").document(uid)
+            val docRef = requireDb().collection("users").document(uid)
                 .collection("labSessions").document()
             path = docRef.path
             val payload = mapOf(
