@@ -625,10 +625,10 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     saveScopedStore(uid, localEmail, scoped);
   }, [uid, localEmail, scoped]);
 
-  // Auto-dismiss status banner after 5s
+  // Auto-dismiss status banner after 8s so API errors remain readable
   useEffect(() => {
     if (!statusBanner) return;
-    const t = window.setTimeout(() => setStatusBanner(null), 5000);
+    const t = window.setTimeout(() => setStatusBanner(null), 8000);
     return () => window.clearTimeout(t);
   }, [statusBanner]);
 
@@ -1630,7 +1630,10 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setStatusBanner('Hızlı Tarama Denemesi oluşturmak için KVKK anonim işleme onayını açmalısın.');
         return;
       }
-      if (!consumeGuestTrialOrPrompt('hizli_tarama')) return;
+      if (hasUsedGuestTrial('hizli_tarama')) {
+        setActiveGuestLimitPrompt('hizli_tarama');
+        return;
+      }
 
       const cleanScope = anonymizeForAi(rawScope, localMember) || 'Matematik ve Fizik Temelleri';
       setAkisSubMode('quick_scan');
@@ -1653,6 +1656,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           0,
           localMember
         );
+        consumeGuestTrialOrPrompt('hizli_tarama');
         setQuickScan((prev) => ({
           ...prev,
           loading: false,
@@ -1664,7 +1668,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setStatusBanner(err instanceof Error ? err.message : 'Hızlı tarama soruları oluşturulurken Gemini API hatası oluştu.');
       }
     },
-    [prefs.kvkkConsent, consumeGuestTrialOrPrompt, localMember, scoped.educationLevel]
+    [prefs.kvkkConsent, hasUsedGuestTrial, consumeGuestTrialOrPrompt, localMember, scoped.educationLevel]
   );
 
   const nextQuickScanOrFinish = useCallback(() => {
@@ -1742,7 +1746,10 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setLabScenarioError('Lütfen üzerinde çalışmak istediğin bir konu veya senaryo yaz.');
         return;
       }
-      if (!consumeGuestTrialOrPrompt('lab_senaryo')) return;
+      if (hasUsedGuestTrial('lab_senaryo')) {
+        setActiveGuestLimitPrompt('lab_senaryo');
+        return;
+      }
 
       setLabTopicPrompt(cleaned);
       setLabScenarioLoading(true);
@@ -1751,6 +1758,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setLabAiError(null);
       try {
         const scenario = await generateLabScenarioAi(labMode, cleaned, scoped.educationLevel, localMember);
+        consumeGuestTrialOrPrompt('lab_senaryo');
         setLabScenario(scenario);
         setSelectedRuptureStep(0);
       } catch (err) {
@@ -1761,7 +1769,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setLabScenarioLoading(false);
       }
     },
-    [prefs.kvkkConsent, localMember, consumeGuestTrialOrPrompt, labMode, scoped.educationLevel]
+    [prefs.kvkkConsent, localMember, hasUsedGuestTrial, consumeGuestTrialOrPrompt, labMode, scoped.educationLevel]
   );
 
   const loadSampleLabScenario = useCallback(() => {
@@ -1788,7 +1796,10 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return;
     }
     const trialKey = trialFeatureForLabMode(labMode);
-    if (!consumeGuestTrialOrPrompt(trialKey)) return;
+    if (hasUsedGuestTrial(trialKey)) {
+      setActiveGuestLimitPrompt(trialKey);
+      return;
+    }
 
     const scenario: DynamicLabScenario = labScenario ?? {
       id: DEMO_QUESTIONS[0].id,
@@ -1813,6 +1824,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         cleanInput,
         localMember
       );
+      consumeGuestTrialOrPrompt(trialKey);
     } catch (err) {
       setLabAiLoading(false);
       setLabAiError(err instanceof Error ? err.message : 'Laboratuvar analizi sırasında Gemini API hatası oluştu.');
@@ -1861,6 +1873,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [
     prefs.kvkkConsent,
     labMode,
+    hasUsedGuestTrial,
     consumeGuestTrialOrPrompt,
     labScenario,
     selectedRuptureStep,
@@ -1922,13 +1935,17 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setScene3DError('3D sahne üretimi için KVKK anonim işleme onayını açmalısın.');
         return;
       }
-      if (!consumeGuestTrialOrPrompt('sahne_3d')) return;
+      if (hasUsedGuestTrial('sahne_3d')) {
+        setActiveGuestLimitPrompt('sahne_3d');
+        return;
+      }
       const clean = anonymizeForAi(rawPrompt, localMember) || DEFAULT_3D_SCENE.promptUsed;
       setScene3DPrompt(clean);
       setScene3DLoading(true);
       setScene3DError(null);
       try {
         const spec = await generate3DSceneAi(clean, localMember);
+        consumeGuestTrialOrPrompt('sahne_3d');
         setActiveScene3D(spec);
       } catch (err) {
         setScene3DError(
@@ -1938,7 +1955,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setScene3DLoading(false);
       }
     },
-    [prefs.kvkkConsent, consumeGuestTrialOrPrompt, localMember]
+    [prefs.kvkkConsent, hasUsedGuestTrial, consumeGuestTrialOrPrompt, localMember]
   );
 
   // --- Sinaptik ---
@@ -1949,7 +1966,10 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setStatusBanner('Sinaptik oyununu başlatmak için KVKK onayını açmalısın.');
         return;
       }
-      if (!consumeGuestTrialOrPrompt('fetih')) return;
+      if (hasUsedGuestTrial('fetih')) {
+        setActiveGuestLimitPrompt('fetih');
+        return;
+      }
       const effectiveLevel = isSignedIn && localMember ? localMember.educationLevel : level;
       const chosenAreas =
         areas.length >= 3
@@ -1976,6 +1996,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           1,
           localMember
         );
+        consumeGuestTrialOrPrompt('fetih');
         setSinaptikRun((prev) => ({
           ...prev,
           loadingQuestion: false,
@@ -1989,6 +2010,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     },
     [
       prefs.kvkkConsent,
+      hasUsedGuestTrial,
       consumeGuestTrialOrPrompt,
       isSignedIn,
       localMember,

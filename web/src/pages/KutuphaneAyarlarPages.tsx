@@ -563,7 +563,7 @@ export const AyarlarPage: React.FC = () => {
         </div>
 
         <p style={{ fontSize: 12.5, color: 'var(--ink-secondary)', marginTop: 6, lineHeight: '18px' }}>
-          Herhangi bir anahtar girmeden tüm modülleri yerel ve örnek verilerle kesintisiz kullanabilirsin. İstersen kendi Gemini API anahtarını ekleyebilirsin (yalnızca bu tarayıcı sekmesindeki sessionStorage içinde tutulur).
+          Canlı sohbet, soru üretimi ve analiz çağrıları için VITE_GEMINI_API_KEY tanımlı olmalı ya da aşağıdan geçici oturum anahtarı girilmelidir (yalnızca bu tarayıcı sekmesindeki sessionStorage içinde tutulur). Anahtar boşsa veya hata oluşursa durum kodu ve hata mesajı doğrudan gösterilir.
         </p>
 
         {sessionKeyActive && (

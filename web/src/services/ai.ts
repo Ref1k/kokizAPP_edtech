@@ -15,7 +15,7 @@ import {
   StudyProgramItem,
   UserSubject
 } from '../types/kokiz';
-import { DEFAULT_3D_SCENE, DEMO_QUESTIONS } from '../data/seedData';
+import { DEFAULT_3D_SCENE } from '../data/seedData';
 import { getFirebaseApp } from './firebase';
 import { anonymizeForAi, AnonymousMemberTokens } from './security';
 
@@ -143,20 +143,20 @@ export class GeminiApiError extends Error {
 
 function formatGeminiHttpError(status: number, apiMessage?: string): string {
   const trimmed = apiMessage?.trim();
-  const detail = trimmed ? ` (${trimmed.slice(0, 140)})` : '';
+  const detail = trimmed ? ` — ${trimmed.slice(0, 140)}` : '';
   if (status === 400) {
-    return `Gemini API hatası (400): Geçersiz istek veya model parametresi.${detail}`;
+    return `HTTP 400: Geçersiz istek veya model parametresi${detail}`;
   }
   if (status === 401 || status === 403) {
-    return `Gemini API hatası (${status}): API anahtarı geçersiz veya yetkisiz.${detail}`;
+    return `HTTP ${status}: API anahtarı geçersiz veya yetkisiz${detail}`;
   }
   if (status === 404) {
-    return `Gemini API hatası (404): Model (${AI_MODEL}) bulunamadı.${detail}`;
+    return `HTTP 404: Model (${AI_MODEL}) bulunamadı${detail}`;
   }
   if (status === 429) {
-    return `Gemini API hatası (429): Kota veya hız sınırı aşıldı; kısa süre sonra tekrar dene.${detail}`;
+    return `HTTP 429: Kota veya hız sınırı aşıldı; kısa süre sonra tekrar dene${detail}`;
   }
-  return `Gemini API hatası (${status}): İstek başarısız oldu.${detail}`;
+  return `HTTP ${status}: Gemini API isteği başarısız oldu${detail}`;
 }
 
 async function fetchGeminiWithKey(
@@ -165,6 +165,12 @@ async function fetchGeminiWithKey(
   contents: GeminiTurn[],
   options?: { jsonMode?: boolean; temperature?: number }
 ): Promise<string> {
+  const cleanedKey = apiKey.trim();
+  if (!cleanedKey) {
+    throw new GeminiApiError(
+      'API anahtarı boş: VITE_GEMINI_API_KEY tanımlı değil veya Ayarlar üzerinden oturum anahtarı girilmedi.'
+    );
+  }
   if (typeof fetch !== 'function') {
     throw new GeminiApiError('Bu tarayıcı ortamında fetch API kullanılamıyor.');
   }
@@ -188,7 +194,7 @@ async function fetchGeminiWithKey(
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey
+          'x-goog-api-key': cleanedKey
         },
         signal: controller?.signal,
         body: JSON.stringify({
@@ -231,11 +237,10 @@ async function fetchGeminiWithKey(
   } catch (err) {
     if (err instanceof GeminiApiError) throw err;
     if (err instanceof Error && err.name === 'AbortError') {
-      throw new GeminiApiError('Gemini API isteği zaman aşımına uğradı. Lütfen tekrar dene.');
+      throw new GeminiApiError('Zaman aşımı: Gemini API isteği 25 saniye içinde yanıt vermedi.');
     }
-    throw new GeminiApiError(
-      `Gemini API bağlantı hatası: ${err instanceof Error ? err.message : 'Bilinmeyen ağ hatası'}`
-    );
+    const rawMsg = err instanceof Error ? err.message : 'Bilinmeyen ağ hatası';
+    throw new GeminiApiError(`Ağ veya CORS hatası: ${rawMsg}`);
   } finally {
     if (timeoutId !== null) {
       globalThis.clearTimeout(timeoutId);
@@ -247,37 +252,42 @@ async function generateWithHybridAi(
   systemInstruction: string,
   prompt: string,
   options?: { jsonMode?: boolean; temperature?: number }
-): Promise<string | null> {
+): Promise<string> {
   const contents: GeminiTurn[] = [{ role: 'user', parts: [{ text: prompt }] }];
 
-  // 1. When VITE_GEMINI_API_KEY or session key is present, strictly call Gemini directly and surface any API error
   const { key } = getEffectiveGeminiApiKey();
   if (key) {
     return await fetchGeminiWithKey(key, systemInstruction, contents, options);
   }
 
-  // 2. Firebase AI Logic fallback when Firebase Web is configured
   const model = getAiModel(systemInstruction);
   if (model) {
     try {
       const res = await model.generateContent(prompt);
       const text = res.response.text().trim();
       if (text) return text;
-    } catch {
-      // Gracefully fall back to local pedagogical demo response when unconfigured with direct key
+      throw new GeminiApiError('Firebase AI boş yanıt döndürdü.');
+    } catch (err) {
+      if (err instanceof GeminiApiError) throw err;
+      throw new GeminiApiError(
+        `Firebase AI hatası: ${err instanceof Error ? err.message : 'İstek başarısız oldu.'}`
+      );
     }
   }
 
-  return null;
+  throw new GeminiApiError(
+    'API anahtarı boş: VITE_GEMINI_API_KEY tanımlı değil veya Ayarlar üzerinden oturum anahtarı girilmedi.'
+  );
 }
 
 async function generateMultiTurnChatWithHybridAi(
   systemInstruction: string,
   turns: GeminiTurn[]
-): Promise<string | null> {
-  if (turns.length === 0) return null;
+): Promise<string> {
+  if (turns.length === 0) {
+    throw new GeminiApiError('Gönderilecek sohbet iletisi boş.');
+  }
 
-  // 1. When VITE_GEMINI_API_KEY or session key is present, strictly call Gemini directly and surface any API error
   const { key } = getEffectiveGeminiApiKey();
   if (key) {
     return await fetchGeminiWithKey(key, systemInstruction, turns, {
@@ -300,12 +310,18 @@ async function generateMultiTurnChatWithHybridAi(
         const text = res.response.text().trim();
         if (text) return text;
       }
-    } catch {
-      // Gracefully fall back to local demo response when unconfigured with direct key
+      throw new GeminiApiError('Firebase AI sohbet yanıtı boş.');
+    } catch (err) {
+      if (err instanceof GeminiApiError) throw err;
+      throw new GeminiApiError(
+        `Firebase AI hatası: ${err instanceof Error ? err.message : 'Sohbet isteği başarısız oldu.'}`
+      );
     }
   }
 
-  return null;
+  throw new GeminiApiError(
+    'API anahtarı boş: VITE_GEMINI_API_KEY tanımlı değil veya Ayarlar üzerinden oturum anahtarı girilmedi.'
+  );
 }
 
 function extractJsonObject(raw: string): Record<string, unknown> | null {
@@ -340,46 +356,28 @@ export async function diagnoseFlowAnswerAi(
   ].join('\n');
 
   const rawText = await generateWithHybridAi(systemInstruction, prompt, { jsonMode: true });
-  if (rawText) {
-    const parsed = extractJsonObject(rawText);
-    if (parsed && typeof parsed.misconceptionName === 'string') {
-      const steps = Array.isArray(parsed.repairSteps)
-        ? parsed.repairSteps.map((s) => String(s)).filter(Boolean).slice(0, 3)
-        : [];
-      return {
-        misconceptionName: parsed.misconceptionName,
-        cognitiveTrigger: String(parsed.cognitiveTrigger || question.rootHint),
-        counterExample: String(parsed.counterExample || question.learningOutcome),
-        repairSteps:
-          steps.length > 0
-            ? steps
-            : [
-                'Kavramın geçerlilik koşulunu baştan yaz.',
-                'Seçtiğin şıktaki gizli varsayımı kontrol et.',
-                'Karşı örnekle doğrulama yap.'
-              ],
-        confidenceNote: String(parsed.confidenceNote || 'Yapay zekâ hata yapabilir; çözümü adımlarla doğrula.'),
-        isLocalFallback: false
-      };
-    }
-    if (getEffectiveGeminiApiKey().key) {
-      throw new GeminiApiError('Gemini API teşhis yanıtı beklenen JSON biçiminde değil.');
-    }
+  const parsed = extractJsonObject(rawText);
+  if (parsed && typeof parsed.misconceptionName === 'string') {
+    const steps = Array.isArray(parsed.repairSteps)
+      ? parsed.repairSteps.map((s) => String(s)).filter(Boolean).slice(0, 3)
+      : [];
+    return {
+      misconceptionName: parsed.misconceptionName,
+      cognitiveTrigger: String(parsed.cognitiveTrigger || question.rootHint),
+      counterExample: String(parsed.counterExample || question.learningOutcome),
+      repairSteps:
+        steps.length > 0
+          ? steps
+          : [
+              'Kavramın geçerlilik koşulunu baştan yaz.',
+              'Seçtiğin şıktaki gizli varsayımı kontrol et.',
+              'Karşı örnekle doğrulama yap.'
+            ],
+      confidenceNote: String(parsed.confidenceNote || 'Yapay zekâ hata yapabilir; çözümü adımlarla doğrula.'),
+      isLocalFallback: false
+    };
   }
-
-  const diag = question.optionDiagnostics[selectedOptionIndex];
-  return {
-    misconceptionName: diag?.misconceptionName || `${question.topic} Kavram Yanılgısı`,
-    cognitiveTrigger: diag?.briefExplanation || question.rootHint,
-    counterExample: `Karşı örnek kontrolü: ${question.learningOutcome}`,
-    repairSteps: [
-      `'${question.topic}' için tanım ve sınır koşullarını kontrol et.`,
-      'Seçtiğin şıkkın dayandığı gizli varsayımı test et.',
-      `Kök ipucunu uygula: ${question.rootHint}`
-    ],
-    confidenceNote: 'Yerel pedagojik yedek analizi gösteriliyor. Yapay zekâ hata yapabilir.',
-    isLocalFallback: true
-  };
+  throw new GeminiApiError('Gemini API teşhis yanıtı beklenen JSON biçiminde değil.');
 }
 
 export async function analyzeLabModeAi(
@@ -414,57 +412,28 @@ export async function analyzeLabModeAi(
     .join('\n');
 
   const rawText = await generateWithHybridAi(systemInstruction, prompt, { jsonMode: true });
-  if (rawText) {
-    const parsed = extractJsonObject(rawText);
-    if (parsed && typeof parsed.misconceptionName === 'string') {
-      const steps = Array.isArray(parsed.repairSteps)
-        ? parsed.repairSteps.map((s) => String(s)).filter(Boolean).slice(0, 3)
-        : [];
-      return {
-        misconceptionName: parsed.misconceptionName,
-        cognitiveTrigger: String(parsed.cognitiveTrigger || scenario.rootHint),
-        counterExample: String(parsed.counterExample || scenario.learningOutcome),
-        repairSteps:
-          steps.length > 0
-            ? steps
-            : [
-                'Senaryodaki temel varsayımı açıkça yaz.',
-                'Seçili adımın geçerlilik sınırını test et.',
-                'Kök ipucunu kullanarak yeni bir örnekle doğrula.'
-              ],
-        confidenceNote: String(parsed.confidenceNote || 'Yapay zekâ hata yapabilir; adımları ders notlarınla karşılaştır.'),
-        isLocalFallback: false
-      };
-    }
-    if (getEffectiveGeminiApiKey().key) {
-      throw new GeminiApiError('Gemini API laboratuvar analizi beklenen JSON biçiminde değil.');
-    }
+  const parsed = extractJsonObject(rawText);
+  if (parsed && typeof parsed.misconceptionName === 'string') {
+    const steps = Array.isArray(parsed.repairSteps)
+      ? parsed.repairSteps.map((s) => String(s)).filter(Boolean).slice(0, 3)
+      : [];
+    return {
+      misconceptionName: parsed.misconceptionName,
+      cognitiveTrigger: String(parsed.cognitiveTrigger || scenario.rootHint),
+      counterExample: String(parsed.counterExample || scenario.learningOutcome),
+      repairSteps:
+        steps.length > 0
+          ? steps
+          : [
+              'Senaryodaki temel varsayımı açıkça yaz.',
+              'Seçili adımın geçerlilik sınırını test et.',
+              'Kök ipucunu kullanarak yeni bir örnekle doğrula.'
+            ],
+      confidenceNote: String(parsed.confidenceNote || 'Yapay zekâ hata yapabilir; adımları ders notlarınla karşılaştır.'),
+      isLocalFallback: false
+    };
   }
-
-  const fallbackPrefix =
-    mode === 'ikna'
-      ? 'Savunmadaki Gizli Varsayım'
-      : mode === 'kopma'
-        ? `${selectedStepIndex + 1}. Adımda Akıl Yürütme Kopması`
-        : 'Çözüm Zinciri Yanılgısı';
-
-  return {
-    misconceptionName: `${scenario.topic}: ${fallbackPrefix}`,
-    cognitiveTrigger:
-      mode === 'kopma' && selectedStepText
-        ? `Kırılma odağı (${selectedStepText}): ${scenario.rootHint}`
-        : scenario.rootHint,
-    counterExample: `Karşı örnek kontrolü: ${scenario.learningOutcome}`,
-    repairSteps: [
-      `'${scenario.topic}' için formül veya kuralın hangi koşullarda geçerli olduğunu yeniden yaz.`,
-      cleanReasoning
-        ? 'Kendi açıklamanın içindeki tek yönlü genellemeyi sınır değerle test et.'
-        : 'İlk iki çözüm adımı arasındaki mantıksal geçişi kontrol et.',
-      `Kök ipucunu uygula: ${scenario.rootHint}`
-    ],
-    confidenceNote: 'Yerel pedagojik yedek analizi gösteriliyor. Yapay zekâ hata yapabilir.',
-    isLocalFallback: true
-  };
+  throw new GeminiApiError('Gemini API laboratuvar analizi beklenen JSON biçiminde değil.');
 }
 
 export async function generateLabScenarioAi(
@@ -483,50 +452,30 @@ export async function generateLabScenarioAi(
   ].join('\n');
 
   const rawText = await generateWithHybridAi(systemInstruction, prompt, { jsonMode: true });
-  if (rawText) {
-    const parsed = extractJsonObject(rawText);
-    if (parsed && typeof parsed.question === 'string') {
-      const steps = Array.isArray(parsed.solutionSteps)
-        ? parsed.solutionSteps.map((s) => String(s)).filter(Boolean)
-        : [];
-      return {
-        id: `lab_${crypto.randomUUID().slice(0, 8)}`,
-        subject: String(parsed.subject || inferSubject(cleanTopic)),
-        topic: String(parsed.topic || cleanTopic),
-        question: parsed.question,
-        solutionSteps:
-          steps.length > 0
-            ? steps
-            : [
-                `1. ${cleanTopic} temel varsayımını belirle.`,
-                '2. Sınır veya kırılma adımını incele.',
-                '3. Karşı örnekle doğruluğu test et.'
-              ],
-        rootHint: String(parsed.rootHint || `${cleanTopic} için ön koşulları baştan denetle.`),
-        learningOutcome: String(parsed.learningOutcome || `${cleanTopic} akıl yürütmesini doğru kurar.`),
-        isAiGenerated: true
-      };
-    }
-    if (getEffectiveGeminiApiKey().key) {
-      throw new GeminiApiError('Gemini API senaryo yanıtı beklenen JSON biçiminde değil.');
-    }
+  const parsed = extractJsonObject(rawText);
+  if (parsed && typeof parsed.question === 'string') {
+    const steps = Array.isArray(parsed.solutionSteps)
+      ? parsed.solutionSteps.map((s) => String(s)).filter(Boolean)
+      : [];
+    return {
+      id: `lab_${crypto.randomUUID().slice(0, 8)}`,
+      subject: String(parsed.subject || inferSubject(cleanTopic)),
+      topic: String(parsed.topic || cleanTopic),
+      question: parsed.question,
+      solutionSteps:
+        steps.length > 0
+          ? steps
+          : [
+              `1. ${cleanTopic} temel varsayımını belirle.`,
+              '2. Sınır veya kırılma adımını incele.',
+              '3. Karşı örnekle doğruluğu test et.'
+            ],
+      rootHint: String(parsed.rootHint || `${cleanTopic} için ön koşulları baştan denetle.`),
+      learningOutcome: String(parsed.learningOutcome || `${cleanTopic} akıl yürütmesini doğru kurar.`),
+      isAiGenerated: true
+    };
   }
-
-  return {
-    id: `lab_local_${crypto.randomUUID().slice(0, 8)}`,
-    subject: inferSubject(cleanTopic),
-    topic: cleanTopic,
-    question: `'${cleanTopic}' konusunda sık yapılan bir varsayım hatasını düşünelim: Hangi koşul sağlandığında standart formül geçerliliğini yitirir?`,
-    solutionSteps: [
-      `1. '${cleanTopic}' için temel tanım ve geçerlilik aralığını yaz.`,
-      '2. Gizli varsayım içeren adımı işaretle.',
-      '3. Sınır değer veya özel durum üzerinde kontrol yap.',
-      '4. Kök nedeni adlandırarak çözümü doğrula.'
-    ],
-    rootHint: `${cleanTopic} problemlerinde formülü uygulamadan önce geçerlilik koşulunu kontrol etmek gerekir.`,
-    learningOutcome: `${cleanTopic} konusunda kavram yanılgısını tespit edip doğru koşulla çözer.`,
-    isAiGenerated: false
-  };
+  throw new GeminiApiError('Gemini API senaryo yanıtı beklenen JSON biçiminde değil.');
 }
 
 export async function generateAkisQuestionBatchAi(
@@ -545,74 +494,54 @@ export async function generateAkisQuestionBatchAi(
   ].join('\n');
 
   const rawText = await generateWithHybridAi(systemInstruction, prompt, { jsonMode: true, temperature: 0.6 });
-  if (rawText) {
-    const parsed = extractJsonObject(rawText);
-    if (parsed && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
-      const mapped: QuestionCard[] = parsed.questions.slice(0, count).map((item, idx) => {
-        const obj = item as Record<string, unknown>;
-        const options = Array.isArray(obj.options) ? obj.options.map((o) => String(o)).slice(0, 4) : [];
-        const answer = Math.min(3, Math.max(0, Number(obj.answer) || 0));
-        const rawDiag =
-          obj.optionDiagnostics && typeof obj.optionDiagnostics === 'object'
-            ? (obj.optionDiagnostics as Record<string, unknown>)
-            : {};
-        const optionDiagnostics: Record<number, OptionDiagnostic> = {};
-        for (let optIdx = 0; optIdx < 4; optIdx++) {
-          if (optIdx === answer) continue;
-          const entry = rawDiag[String(optIdx)] as Record<string, unknown> | undefined;
-          if (entry && typeof entry === 'object') {
-            optionDiagnostics[optIdx] = {
-              optionIndex: optIdx,
-              misconceptionName: String(
-                entry.misconceptionName || `${String(obj.topic || cleanScope)} Kavram Yanılgısı`
-              ),
-              briefExplanation: String(
-                entry.briefExplanation || obj.rootHint || 'Bu seçenek gizli varsayım veya sınır koşulu hatası içerir.'
-              )
-            };
-          }
+  const parsed = extractJsonObject(rawText);
+  if (parsed && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
+    const mapped: QuestionCard[] = parsed.questions.slice(0, count).map((item, idx) => {
+      const obj = item as Record<string, unknown>;
+      const options = Array.isArray(obj.options) ? obj.options.map((o) => String(o)).slice(0, 4) : [];
+      const answer = Math.min(3, Math.max(0, Number(obj.answer) || 0));
+      const rawDiag =
+        obj.optionDiagnostics && typeof obj.optionDiagnostics === 'object'
+          ? (obj.optionDiagnostics as Record<string, unknown>)
+          : {};
+      const optionDiagnostics: Record<number, OptionDiagnostic> = {};
+      for (let optIdx = 0; optIdx < 4; optIdx++) {
+        if (optIdx === answer) continue;
+        const entry = rawDiag[String(optIdx)] as Record<string, unknown> | undefined;
+        if (entry && typeof entry === 'object') {
+          optionDiagnostics[optIdx] = {
+            optionIndex: optIdx,
+            misconceptionName: String(
+              entry.misconceptionName || `${String(obj.topic || cleanScope)} Kavram Yanılgısı`
+            ),
+            briefExplanation: String(
+              entry.briefExplanation || obj.rootHint || 'Bu seçenek gizli varsayım veya sınır koşulu hatası içerir.'
+            )
+          };
         }
-        const solutionSteps = Array.isArray(obj.solutionSteps)
-          ? obj.solutionSteps.map((s) => String(s)).filter(Boolean).slice(0, 5)
-          : [];
+      }
+      const solutionSteps = Array.isArray(obj.solutionSteps)
+        ? obj.solutionSteps.map((s) => String(s)).filter(Boolean).slice(0, 5)
+        : [];
 
-        return {
-          id: `ai_q_${batchIndex}_${idx}_${crypto.randomUUID().slice(0, 6)}`,
-          topic: String(obj.topic || cleanScope),
-          subject: String(obj.subject || inferSubject(cleanScope)),
-          difficulty: String(obj.difficulty || (educationLevel === 'lise' ? 'Lise' : 'Üniversite')),
-          question: String(obj.question || ''),
-          options: options.length === 4 ? options : ['Seçenek A', 'Seçenek B', 'Seçenek C', 'Seçenek D'],
-          answer,
-          rootHint: String(obj.rootHint || 'Temel tanım ve sınır koşullarını kontrol et.'),
-          learningOutcome: String(obj.learningOutcome || `${cleanScope} kavramını doğru uygular.`),
-          optionDiagnostics,
-          solutionSteps
-        };
-      });
-      const valid = mapped.filter((q) => q.question.length > 8);
-      if (valid.length > 0) return { questions: valid, isFallback: false };
-    }
-    if (getEffectiveGeminiApiKey().key) {
-      throw new GeminiApiError('Gemini API soru üretimi beklenen JSON biçiminde değil.');
-    }
-  }
-
-  const seeded = DEMO_QUESTIONS.filter(
-    (q) =>
-      q.subject.toLowerCase().includes(cleanScope.toLowerCase()) ||
-      q.topic.toLowerCase().includes(cleanScope.toLowerCase())
-  );
-  const pool = seeded.length > 0 ? seeded : DEMO_QUESTIONS;
-  const result: QuestionCard[] = [];
-  for (let i = 0; i < count; i++) {
-    const base = pool[(batchIndex * count + i) % pool.length];
-    result.push({
-      ...base,
-      id: `${base.id}_local_${batchIndex}_${i}`
+      return {
+        id: `ai_q_${batchIndex}_${idx}_${crypto.randomUUID().slice(0, 6)}`,
+        topic: String(obj.topic || cleanScope),
+        subject: String(obj.subject || inferSubject(cleanScope)),
+        difficulty: String(obj.difficulty || (educationLevel === 'lise' ? 'Lise' : 'Üniversite')),
+        question: String(obj.question || ''),
+        options: options.length === 4 ? options : ['Seçenek A', 'Seçenek B', 'Seçenek C', 'Seçenek D'],
+        answer,
+        rootHint: String(obj.rootHint || 'Temel tanım ve sınır koşullarını kontrol et.'),
+        learningOutcome: String(obj.learningOutcome || `${cleanScope} kavramını doğru uygular.`),
+        optionDiagnostics,
+        solutionSteps
+      };
     });
+    const valid = mapped.filter((q) => q.question.length > 8);
+    if (valid.length > 0) return { questions: valid, isFallback: false };
   }
-  return { questions: result, isFallback: true };
+  throw new GeminiApiError('Gemini API soru üretimi beklenen JSON biçiminde değil.');
 }
 
 export async function generateSinaptikQuestionAi(
@@ -632,99 +561,22 @@ export async function generateSinaptikQuestionAi(
   ].join('\n');
 
   const rawText = await generateWithHybridAi(systemInstruction, prompt, { jsonMode: true, temperature: 0.6 });
-  if (rawText) {
-    const parsed = extractJsonObject(rawText);
-    if (parsed && typeof parsed.question === 'string' && Array.isArray(parsed.options)) {
-      return {
-        id: `syn_${questionNumber}_${crypto.randomUUID().slice(0, 6)}`,
-        area: cleanArea,
-        educationLevel: level,
-        question: parsed.question,
-        options: parsed.options.map((o) => String(o)).slice(0, 4),
-        correctIndex: Math.min(3, Math.max(0, Number(parsed.correctIndex) || 0)),
-        misconceptionName: String(parsed.misconceptionName || `${cleanArea} Kavram Yanılgısı`),
-        rootHint: String(parsed.rootHint || 'Temel ilkeyi doğrudan uygula.'),
-        learningOutcome: String(parsed.learningOutcome || `${cleanArea} kazanımını pekiştirir.`),
-        isAiGenerated: true
-      };
-    }
-    if (getEffectiveGeminiApiKey().key) {
-      throw new GeminiApiError('Gemini API Sinaptik soru yanıtı beklenen JSON biçiminde değil.');
-    }
-  }
-
-  const bank: Record<string, SinaptikQuestion[]> = {
-    İngilizce: [
-      {
-        id: 'syn_en_1',
-        area: 'İngilizce',
-        educationLevel: level,
-        question: '"If I ____ more time yesterday, I would have finished the report." cümlesini hangisi doğru tamamlar?',
-        options: ['had', 'had had', 'have', 'would have'],
-        correctIndex: 1,
-        misconceptionName: 'Type 3 Koşul Cümlesi Zaman Kayması',
-        rootHint: "Geçmişe dönük hayali koşul (Third Conditional) 'If + Past Perfect (had + V3)' yapısıyla kurulur.",
-        learningOutcome: 'Third conditional yapısında had had kullanımını ayırt eder.',
-        isAiGenerated: false
-      }
-    ],
-    Matematik: [
-      {
-        id: 'syn_mat_1',
-        area: 'Matematik',
-        educationLevel: level,
-        question: "f'(c) = 0 koşulunu sağlayan bir c noktası için aşağıdakilerden hangisi kesinlikle doğrudur?",
-        options: [
-          'Her zaman yerel maksimumdur',
-          'Her zaman yerel minimumdur',
-          'İşaret değişimi yoksa ekstremum olmayabilir',
-          'Fonksiyon o noktada süreksizdir'
-        ],
-        correctIndex: 2,
-        misconceptionName: 'Sıfır Türev Otomatik Ekstremumdur Yanılgısı',
-        rootHint: "Türevin sıfır olması ekstremum için tek başına yeterli değildir; f'(x) işaret değiştirmelidir.",
-        learningOutcome: 'Durağan nokta ile ekstremum arasındaki farkı açıklar.',
-        isAiGenerated: false
-      }
-    ],
-    Fizik: [
-      {
-        id: 'syn_fiz_1',
-        area: 'Fizik',
-        educationLevel: level,
-        question: 'Sürtünmesiz ortamda sabit hızla giden bir cisme etki eden net kuvvet kaç N olur?',
-        options: ['Hızla doğru orantılıdır', '0 N', 'Ağırlığa eşittir', 'Kütlenin karesiyle orantılıdır'],
-        correctIndex: 1,
-        misconceptionName: 'Hareket Varsa Kuvvet Vardır Yanılgısı',
-        rootHint: 'Net kuvvet hareketi değil ivmeyi üretir; sabit hızda ivme 0 olduğundan net kuvvet 0 N olur.',
-        learningOutcome: 'Eylemsizlik yasasını sabit hızlı hareketle ilişkilendirir.',
-        isAiGenerated: false
-      }
-    ]
-  };
-
-  const fallbackList = bank[cleanArea] || [
-    {
-      id: `syn_gen_${questionNumber}`,
+  const parsed = extractJsonObject(rawText);
+  if (parsed && typeof parsed.question === 'string' && Array.isArray(parsed.options)) {
+    return {
+      id: `syn_${questionNumber}_${crypto.randomUUID().slice(0, 6)}`,
       area: cleanArea,
       educationLevel: level,
-      question: `${cleanArea} alanında neden-sonuç ilişkisi kurulurken korelasyon ile nedensellik neden karıştırılmamalıdır?`,
-      options: [
-        'İki değişkenin birlikte değişmesi doğrudan birinin diğerine sebep olduğunu kanıtlamaz',
-        'Korelasyon her zaman %100 nedensellik demektir',
-        'Veri sayısı arttıkça varsayım kontrolüne gerek kalmaz',
-        'Tek bir örnek tüm kuralı kanıtlamak için yeterlidir'
-      ],
-      correctIndex: 0,
-      misconceptionName: 'Korelasyon-Nedensellik Karışıklığı',
-      rootHint: 'İstatistiksel birliktelik üçüncü bir ortak değişkenden kaynaklanabilir; kontrol mekanizması şarttır.',
-      learningOutcome: `${cleanArea} alanında bilimsel akıl yürütme hatasından kaçınır.`,
-      isAiGenerated: false
-    }
-  ];
-
-  const base = fallbackList[(questionNumber - 1) % fallbackList.length];
-  return { ...base, id: `${base.id}_${questionNumber}` };
+      question: parsed.question,
+      options: parsed.options.map((o) => String(o)).slice(0, 4),
+      correctIndex: Math.min(3, Math.max(0, Number(parsed.correctIndex) || 0)),
+      misconceptionName: String(parsed.misconceptionName || `${cleanArea} Kavram Yanılgısı`),
+      rootHint: String(parsed.rootHint || 'Temel ilkeyi doğrudan uygula.'),
+      learningOutcome: String(parsed.learningOutcome || `${cleanArea} kazanımını pekiştirir.`),
+      isAiGenerated: true
+    };
+  }
+  throw new GeminiApiError('Gemini API Sinaptik soru yanıtı beklenen JSON biçiminde değil.');
 }
 
 export async function generate3DSceneAi(
@@ -740,93 +592,31 @@ export async function generate3DSceneAi(
   ].join('\n');
 
   const rawText = await generateWithHybridAi(systemInstruction, prompt, { jsonMode: true });
-  if (rawText) {
-    const parsed = extractJsonObject(rawText);
-    if (parsed && typeof parsed.title === 'string' && Array.isArray(parsed.objects)) {
-      return {
-        ...DEFAULT_3D_SCENE,
-        id: `3d_${crypto.randomUUID().slice(0, 8)}`,
-        promptUsed: cleanPrompt,
-        title: parsed.title,
-        subtitle: String(parsed.subtitle || cleanPrompt),
-        principleFormula: String(parsed.principleFormula || ''),
-        misconceptionNote: String(parsed.misconceptionNote || DEFAULT_3D_SCENE.misconceptionNote),
-        archetype: (parsed.archetype as Dynamic3DSceneSpec['archetype']) || 'rigid_forces',
-        objects: (parsed.objects as Dynamic3DSceneSpec['objects']).slice(0, 8),
-        vectors: Array.isArray(parsed.vectors)
-          ? (parsed.vectors as Dynamic3DSceneSpec['vectors']).slice(0, 8)
-          : DEFAULT_3D_SCENE.vectors,
-        flowEnabled: Boolean(parsed.flowEnabled),
-        sliderLabel: String(parsed.sliderLabel || 'Parametre'),
-        sliderUnit: String(parsed.sliderUnit || ''),
-        sliderMin: Number(parsed.sliderMin ?? 0),
-        sliderMax: Number(parsed.sliderMax ?? 10),
-        sliderDefault: Number(parsed.sliderDefault ?? 5),
-        isAiGenerated: true
-      };
-    }
-    if (getEffectiveGeminiApiKey().key) {
-      throw new GeminiApiError('Gemini API 3D sahne yanıtı beklenen JSON biçiminde değil.');
-    }
-  }
-
-  const lower = cleanPrompt.toLowerCase();
-  if (lower.includes('rüzgar') || lower.includes('akış') || lower.includes('kanat') || lower.includes('bernoulli')) {
+  const parsed = extractJsonObject(rawText);
+  if (parsed && typeof parsed.title === 'string' && Array.isArray(parsed.objects)) {
     return {
       ...DEFAULT_3D_SCENE,
-      id: `3d_flow_${crypto.randomUUID().slice(0, 6)}`,
+      id: `3d_${crypto.randomUUID().slice(0, 8)}`,
       promptUsed: cleanPrompt,
-      title: 'Akışkan Hızı ve Kaldırma Vektörleri',
-      subtitle: 'Üst yüzeyde artan akış hızı basınç farkı ve yukarı kaldırma kuvveti doğurur',
-      principleFormula: 'P + 1/2·ρ·v^2 + ρ·g·h = Sabit',
-      misconceptionNote: 'Yüksek hız, yüksek basınç değil; aksine düşük statik basınç üretir.',
-      archetype: 'fluid_wind_flow',
-      objects: [
-        { shape: 'box', x: 0, y: 0, z: 0, w: 2.8, h: 0.45, d: 1.4, colorRole: 'violet', label: 'Kanat Profili' }
-      ],
-      vectors: [
-        { startX: -1.8, startY: 0.6, startZ: 0, dirX: 1, dirY: 0, dirZ: 0, magnitude: 1.8, colorRole: 'cyan', label: 'Hızlı Üst Akım' },
-        { startX: 0, startY: 0.25, startZ: 0, dirX: 0, dirY: 1, dirZ: 0, magnitude: 1.5, colorRole: 'success', label: 'Kaldırma (L)' },
-        { startX: 0, startY: -0.25, startZ: 0, dirX: 0, dirY: -1, dirZ: 0, magnitude: 1.1, colorRole: 'danger', label: 'Ağırlık (G)' }
-      ],
-      flowEnabled: true,
-      sliderLabel: 'Akış Hızı (v)',
-      sliderUnit: 'm/s',
-      sliderMin: 5,
-      sliderMax: 50,
-      sliderDefault: 22,
-      isAiGenerated: false
+      title: parsed.title,
+      subtitle: String(parsed.subtitle || cleanPrompt),
+      principleFormula: String(parsed.principleFormula || ''),
+      misconceptionNote: String(parsed.misconceptionNote || DEFAULT_3D_SCENE.misconceptionNote),
+      archetype: (parsed.archetype as Dynamic3DSceneSpec['archetype']) || 'rigid_forces',
+      objects: (parsed.objects as Dynamic3DSceneSpec['objects']).slice(0, 8),
+      vectors: Array.isArray(parsed.vectors)
+        ? (parsed.vectors as Dynamic3DSceneSpec['vectors']).slice(0, 8)
+        : DEFAULT_3D_SCENE.vectors,
+      flowEnabled: Boolean(parsed.flowEnabled),
+      sliderLabel: String(parsed.sliderLabel || 'Parametre'),
+      sliderUnit: String(parsed.sliderUnit || ''),
+      sliderMin: Number(parsed.sliderMin ?? 0),
+      sliderMax: Number(parsed.sliderMax ?? 10),
+      sliderDefault: Number(parsed.sliderDefault ?? 5),
+      isAiGenerated: true
     };
   }
-
-  if (lower.includes('tank') || lower.includes('dolum') || lower.includes('hacim') || lower.includes('silindir') || lower.includes('koni')) {
-    return {
-      ...DEFAULT_3D_SCENE,
-      id: `3d_tank_${crypto.randomUUID().slice(0, 6)}`,
-      promptUsed: cleanPrompt,
-      title: 'Silindir ve Koni Hacim / Dolum Dinamiği',
-      subtitle: 'Taban alanı ve yükseklik değişiminin hacim artış hızına etkisi',
-      principleFormula: 'V_silindir = π·r^2·h   |   V_koni = (1/3)·π·r^2·h',
-      misconceptionNote: 'Aynı taban yarıçapı ve yüksekliğe sahip koninin hacmi silindirin üçte biridir.',
-      archetype: 'tank_volume',
-      objects: [
-        { shape: 'cylinder', x: -1.0, y: 0, z: 0, w: 1.3, h: 2.0, d: 1.3, colorRole: 'cyan', label: 'Silindir', fillLevel: 0.65 },
-        { shape: 'cone', x: 1.1, y: 0, z: 0, w: 1.3, h: 2.0, d: 1.3, colorRole: 'amber', label: 'Koni (1/3 V)' }
-      ],
-      vectors: [
-        { startX: -1.0, startY: 1.1, startZ: 0, dirX: 0, dirY: 1, dirZ: 0, magnitude: 1.1, colorRole: 'success', label: 'dh/dt' }
-      ],
-      flowEnabled: false,
-      sliderLabel: 'Dolum Yüksekliği',
-      sliderUnit: '%',
-      sliderMin: 10,
-      sliderMax: 100,
-      sliderDefault: 65,
-      isAiGenerated: false
-    };
-  }
-
-  return { ...DEFAULT_3D_SCENE, promptUsed: cleanPrompt, isAiGenerated: false };
+  throw new GeminiApiError('Gemini API 3D sahne yanıtı beklenen JSON biçiminde değil.');
 }
 
 export async function generateChatReplyAi(
@@ -856,15 +646,7 @@ export async function generateChatReplyAi(
     recentTurns.push({ role: 'user', parts: [{ text: cleanPrompt }] });
   }
 
-  const text = await generateMultiTurnChatWithHybridAi(roleInstruction, recentTurns);
-  if (text) return text;
-
-  return [
-    `'${cleanPrompt}' konusu için adım adım inceleme rehberi:`,
-    '1. Temel koşul: Kullanacağın kural veya formülün hangi sınırlar içinde geçerli olduğunu belirle.',
-    '2. Karşı örnek kontrolü: Sınır nokta (ör. uç nokta, sıfır hız, işaret değişimi) üzerinde varsayımını sına.',
-    '3. Not: Şu anda yerel misafir demo yanıtı gösteriliyor; canlı sohbet için Ayarlar üzerinden isteğe bağlı anahtar ekleyebilirsin. Yapay zekâ hata yapabilir.'
-  ].join('\n');
+  return await generateMultiTurnChatWithHybridAi(roleInstruction, recentTurns);
 }
 
 export async function generateAiStudyProgramAi(
@@ -901,60 +683,27 @@ export async function generateAiStudyProgramAi(
   ].join('\n');
 
   const rawText = await generateWithHybridAi(systemInstruction, prompt, { jsonMode: true });
-  if (rawText) {
-    const parsed = extractJsonObject(rawText);
-    if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0) {
-      const mapped = parsed.items
-        .slice(0, 3)
-        .map((it) => {
-          const obj = it as Record<string, unknown>;
-          return {
-            id: `prog_ai_${crypto.randomUUID().slice(0, 6)}`,
-            dayLabel: String(obj.dayLabel || 'Bugün'),
-            timeSlot: String(obj.timeSlot || `${reminderTime} - 20:45`),
-            subject: String(obj.subject || subjects[0]?.name || 'Matematik'),
-            topic: String(obj.topic || 'Kavram Onarım Bloğu'),
-            goalNote: String(obj.goalNote || `${paceLabel} plan kapsamında kök yanılgı tekrarı yap.`),
-            isCompleted: false,
-            source: 'ai' as const
-          };
-        })
-        .filter((it) => it.topic.trim().length > 0);
-      if (mapped.length > 0) return mapped;
-    }
-    if (getEffectiveGeminiApiKey().key) {
-      throw new GeminiApiError('Gemini API çalışma programı yanıtı beklenen JSON biçiminde değil.');
-    }
+  const parsed = extractJsonObject(rawText);
+  if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0) {
+    const mapped = parsed.items
+      .slice(0, 3)
+      .map((it) => {
+        const obj = it as Record<string, unknown>;
+        return {
+          id: `prog_ai_${crypto.randomUUID().slice(0, 6)}`,
+          dayLabel: String(obj.dayLabel || 'Bugün'),
+          timeSlot: String(obj.timeSlot || `${reminderTime} - 20:45`),
+          subject: String(obj.subject || subjects[0]?.name || 'Matematik'),
+          topic: String(obj.topic || 'Kavram Onarım Bloğu'),
+          goalNote: String(obj.goalNote || `${paceLabel} plan kapsamında kök yanılgı tekrarı yap.`),
+          isCompleted: false,
+          source: 'ai' as const
+        };
+      })
+      .filter((it) => it.topic.trim().length > 0);
+    if (mapped.length > 0) return mapped;
   }
-
-  const primaryGap = activeGaps[0];
-  const secondaryGap = activeGaps[1];
-  const defaultSubj = subjects[0]?.name || 'Matematik';
-
-  return [
-    {
-      id: `prog_ai_${crypto.randomUUID().slice(0, 6)}`,
-      dayLabel: 'Bugün',
-      timeSlot: `${reminderTime} - 20:45`,
-      subject: primaryGap?.subjectHint || defaultSubj,
-      topic: primaryGap?.topic || 'Kök Yanılgı Onarım Bloğu',
-      goalNote: primaryGap
-        ? `${paceLabel} plan: '${primaryGap.misconceptionName}' için kökiz Lab'da karşı örnek incele.`
-        : `${paceLabel} plan: Akış modülünde 5 kavramsal teşhis sorusu çöz.`,
-      isCompleted: false,
-      source: 'ai'
-    },
-    {
-      id: `prog_ai_${crypto.randomUUID().slice(0, 6)}`,
-      dayLabel: 'Yarın',
-      timeSlot: '18:30 - 19:15',
-      subject: secondaryGap?.subjectHint || subjects[1]?.name || 'Fizik',
-      topic: secondaryGap?.topic || 'Sinaptik Pekiştirme Turu',
-      goalNote: 'Sinaptik beyin ağında 30 sn süreli refleks turu tamamla.',
-      isCompleted: false,
-      source: 'ai'
-    }
-  ];
+  throw new GeminiApiError('Gemini API çalışma programı yanıtı beklenen JSON biçiminde değil.');
 }
 
 function inferSubject(topic: string): string {
