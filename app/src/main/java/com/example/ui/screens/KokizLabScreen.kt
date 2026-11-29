@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Biotech
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,7 +41,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -64,6 +67,9 @@ import com.example.viewmodel.KokizUiState
 fun KokizLabScreen(
     state: KokizUiState,
     onSelectMode: (LabMode) -> Unit,
+    onTopicPromptChanged: (String) -> Unit,
+    onGenerateScenario: (String) -> Unit,
+    onClearScenario: () -> Unit,
     onSelectQuestion: (String) -> Unit,
     onSelectRuptureStep: (Int) -> Unit,
     onInputChanged: (String) -> Unit,
@@ -72,8 +78,20 @@ fun KokizLabScreen(
     onOpenSignUp: () -> Unit
 ) {
     val colors = KokizThemeTokens.colors
+    val activeScenario = state.customLabScenario
     val activeQuestion = state.activeLabQuestion
     val currentLabTrial = GuestTrialFeature.forLabMode(state.labMode)
+
+    val quickTopics = remember(state.userSubjects) {
+        val fromSubjects = state.userSubjects.map { it.name }
+        (fromSubjects + listOf(
+            "Türev Ekstremum",
+            "Newton Kuvvetleri",
+            "Kimyasal Denge",
+            "Elektrik Akımı",
+            "Limit ve Süreklilik"
+        )).distinct().take(7)
+    }
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -99,14 +117,14 @@ fun KokizLabScreen(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Üç teşhis aracından birini seç; cevabın neden kırıldığını öğrenci adı veya kimlik bilgisi paylaşmadan birlikte çözelim.",
+                text = "Üç teşhis aracından birini seç ve çalışmak istediğin konuyu yaz; Gemini senaryoyu tam olarak senin seçtiğin konuya göre oluştursun.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.inkSecondary
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // 3 Lab Mode Cards (Horizontally scrollable or stacked nicely without overflow)
+            // 3 Lab Mode Cards
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -141,7 +159,7 @@ fun KokizLabScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Active Mode Explainer & Question Selector
+            // Open-Ended Topic Prompt Card + Active Scenario Card
             KokizCard {
                 Text(
                     text = state.labMode.title,
@@ -157,14 +175,42 @@ fun KokizLabScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
                 HorizontalDivider(color = colors.surfaceOutlineSubtle)
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
-                    text = "SENARYO SEÇ",
+                    text = "HANGİ KONU VEYA SENARYO ÜZERİNDE ÇALIŞMAK İSTERSİN?",
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.violetBright
                 )
                 Spacer(modifier = Modifier.height(8.dp))
+
+                OutlinedTextField(
+                    value = state.labTopicPrompt,
+                    onValueChange = onTopicPromptChanged,
+                    placeholder = {
+                        Text(
+                            text = "Örn: Yatay atış hareketi, İntegralde alan, Asit-baz dengesi, Paragraf çıkarımı...",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.inkTertiary
+                        )
+                    },
+                    singleLine = false,
+                    minLines = 1,
+                    maxLines = 3,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = colors.violet,
+                        unfocusedBorderColor = colors.surfaceOutline,
+                        focusedTextColor = colors.inkPrimary,
+                        unfocusedTextColor = colors.inkPrimary,
+                        cursorColor = colors.cyan
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("lab_topic_prompt_input")
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
 
                 Row(
                     modifier = Modifier
@@ -172,18 +218,17 @@ fun KokizLabScreen(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    DemoSeedData.demoQuestions.forEachIndexed { idx, q ->
-                        val shortLabel = if (q.topic.startsWith("Türev")) {
-                            "Türev #${idx + 1}"
-                        } else {
-                            "Newton #${idx - 2}"
-                        }
+                    quickTopics.forEach { topic ->
+                        val selected = state.labTopicPrompt.equals(topic, ignoreCase = true)
                         FilterChip(
-                            selected = q.id == activeQuestion.id,
-                            onClick = { onSelectQuestion(q.id) },
+                            selected = selected,
+                            onClick = {
+                                onTopicPromptChanged(topic)
+                                onGenerateScenario(topic)
+                            },
                             label = {
                                 Text(
-                                    text = shortLabel,
+                                    text = topic,
                                     style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1
                                 )
@@ -196,211 +241,331 @@ fun KokizLabScreen(
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
-                                selected = q.id == activeQuestion.id,
+                                selected = selected,
                                 borderColor = colors.surfaceOutline,
                                 selectedBorderColor = colors.cyan
-                            )
+                            ),
+                            modifier = Modifier.heightIn(min = 40.dp)
                         )
                     }
+                }
+
+                if (state.labScenarioError != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = state.labScenarioError,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.danger
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Surface(
-                    color = colors.obsidianIndigo,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, colors.surfaceOutlineSubtle)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text(
-                            text = "${activeQuestion.subject} • ${activeQuestion.topic}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.inkTertiary
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = activeQuestion.question,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.inkPrimary
-                        )
+                    Button(
+                        onClick = { onGenerateScenario(state.labTopicPrompt) },
+                        enabled = !state.labScenarioLoading && state.labTopicPrompt.isNotBlank(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.cyan,
+                            contentColor = if (colors.isDark) Color(0xFF031521) else Color.White
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("lab_generate_scenario_button")
+                    ) {
+                        if (state.labScenarioLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = if (colors.isDark) Color(0xFF031521) else Color.White,
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Senaryo hazırlanıyor...")
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Senaryoyu Hazırla",
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
                     }
-                }
 
-                // Step Selector specifically for "Nerede Koptun"
-                if (state.labMode == LabMode.KOPMA) {
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Text(
-                        text = "HANGİ ADIMDA AKLIN KARIŞTI?",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.cyanBright
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    activeQuestion.solutionSteps.forEachIndexed { idx, stepText ->
-                        val isSelected = state.selectedRuptureStepIndex == idx
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) colors.cyanContainer.copy(alpha = 0.7f) else colors.obsidianIndigo,
-                            border = BorderStroke(
-                                1.dp,
-                                if (isSelected) colors.cyan else colors.surfaceOutlineSubtle
-                            ),
+                    if (activeScenario != null) {
+                        TextButton(
+                            onClick = onClearScenario,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                                .clickable { onSelectRuptureStep(idx) }
-                                .testTag("lab_step_$idx")
+                                .heightIn(min = 48.dp)
+                                .testTag("lab_clear_scenario_button")
                         ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.CheckCircle,
-                                    contentDescription = null,
-                                    tint = if (isSelected) colors.cyanBright else colors.surfaceOutline,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    text = stepText,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (isSelected) colors.inkPrimary else colors.inkSecondary
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = null,
+                                tint = colors.inkSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Değiştir", color = colors.inkSecondary)
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
-
-                val inputLabel = when (state.labMode) {
-                    LabMode.IKNA -> "Savunmanı yaz (beni kendi cevabına ikna etmeye çalış):"
-                    LabMode.KOPMA -> "Seçtiğin adımda aklına takılan noktayı ekle (isteğe bağlı):"
-                    LabMode.OTOPSI -> "Yaptığın çözümü veya düştüğün yanlış akıl yürütmeyi yaz:"
-                }
-                val inputPlaceholder = when (state.labMode) {
-                    LabMode.IKNA -> "Örn: Sabit hızla giden cisim hareket ettiğine göre ileri yönde bir kuvvet taşıyor olmalı..."
-                    LabMode.KOPMA -> "Örn: Neden x = 4 sınır noktasını da türev almamışken aday listesine ekledik?"
-                    LabMode.OTOPSI -> "Örn: f'(x) = 0 yapan x = -1 noktasını bulunca en büyük değeri 10 sandım..."
-                }
-
-                Text(
-                    text = inputLabel,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = colors.inkPrimary
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                OutlinedTextField(
-                    value = state.labStudentInput,
-                    onValueChange = onInputChanged,
-                    placeholder = {
-                        Text(
-                            text = inputPlaceholder,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.inkTertiary
-                        )
-                    },
-                    minLines = 3,
-                    maxLines = 5,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = colors.cyan,
-                        unfocusedBorderColor = colors.surfaceOutline,
-                        focusedTextColor = colors.inkPrimary,
-                        unfocusedTextColor = colors.inkPrimary,
-                        cursorColor = colors.cyan
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("lab_reasoning_input")
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                if (!state.kvkkConsent) {
+                if (activeScenario == null && !state.labScenarioLoading) {
+                    Spacer(modifier = Modifier.height(12.dp))
                     Surface(
-                        color = colors.amberContainer,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, colors.amber.copy(alpha = 0.5f))
+                        color = colors.obsidianIndigo,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, colors.surfaceOutlineSubtle)
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Lock,
-                                    contentDescription = null,
-                                    tint = colors.amberBright,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "KVKK Anonim Yapay Zekâ Onayı Kapalı",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = colors.amberBright
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(6.dp))
+                        Column(modifier = Modifier.padding(14.dp)) {
                             Text(
-                                text = "kökiz Lab analizini çalıştırmak için anonim işleme onayını açabilirsin. İsim veya e-posta gönderilmez.",
-                                style = MaterialTheme.typography.bodySmall,
+                                text = "Konunu yazdığında ${state.labMode.title} laboratuvarı burada açılır.",
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = colors.inkSecondary
                             )
                             Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedButton(
-                                onClick = onEnableKvkkConsent,
-                                border = BorderStroke(1.dp, colors.amberBright),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.testTag("lab_enable_kvkk_button")
+                            TextButton(
+                                onClick = {
+                                    onSelectQuestion(DemoSeedData.demoQuestions.first().id)
+                                },
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text("Onayı Aç", color = colors.amberBright)
+                                Text(
+                                    text = "Veya hazır Türev örneğiyle hemen dene",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.cyanBright
+                                )
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
                 }
 
-                Button(
-                    onClick = onRunAnalysis,
-                    enabled = state.labAiState !is AiUiState.Loading && state.kvkkConsent,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.violet,
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                        .testTag("lab_run_analysis_button")
-                ) {
-                    if (state.labAiState is AiUiState.Loading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            color = Color.White,
-                            strokeWidth = 2.dp
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text("Bilişsel analiz yürütülüyor...")
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
+                if (activeScenario != null && !state.labScenarioLoading) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    HorizontalDivider(color = colors.surfaceOutlineSubtle)
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Surface(
+                        color = colors.obsidianIndigo,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, colors.surfaceOutlineSubtle),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${activeQuestion.subject} • ${activeQuestion.topic}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.cyanBright,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                AccentTag(
+                                    text = if (activeScenario.isAiGenerated) "Gemini Uyarlamalı" else "Senaryo",
+                                    accentColor = colors.violetBright,
+                                    containerColor = colors.violetContainer
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = activeQuestion.question,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.inkPrimary
+                            )
+                        }
+                    }
+
+                    // Step Selector specifically for "Nerede Koptun"
+                    if (state.labMode == LabMode.KOPMA) {
+                        Spacer(modifier = Modifier.height(14.dp))
                         Text(
-                            text = "${state.labMode.title} Analizini Başlat",
-                            fontWeight = FontWeight.SemiBold
+                            text = "HANGİ ADIMDA AKLIN KARIŞTI?",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.cyanBright
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        activeQuestion.solutionSteps.forEachIndexed { idx, stepText ->
+                            val isSelected = state.selectedRuptureStepIndex == idx
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isSelected) colors.cyanContainer.copy(alpha = 0.7f) else colors.obsidianIndigo,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelected) colors.cyan else colors.surfaceOutlineSubtle
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp)
+                                    .clickable { onSelectRuptureStep(idx) }
+                                    .testTag("lab_step_$idx")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = if (isSelected) colors.cyanBright else colors.surfaceOutline,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text = stepText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (isSelected) colors.inkPrimary else colors.inkSecondary
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    val inputLabel = when (state.labMode) {
+                        LabMode.IKNA -> "Savunmanı yaz (beni kendi cevabına ikna etmeye çalış):"
+                        LabMode.KOPMA -> "Seçtiğin adımda aklına takılan noktayı ekle (isteğe bağlı):"
+                        LabMode.OTOPSI -> "Yaptığın çözümü veya düştüğün yanlış akıl yürütmeyi yaz:"
+                    }
+                    val inputPlaceholder = when (state.labMode) {
+                        LabMode.IKNA -> "Örn: Bu durumda ilk varsayımım neden doğru sayılmalı diye düşünüyorum..."
+                        LabMode.KOPMA -> "Örn: Bu adımdan bir sonrakine geçerken işaret veya sınır neden değişti?"
+                        LabMode.OTOPSI -> "Örn: Formülü doğrudan uygulayıp varsayımı kontrol etmeden sonucu seçtim..."
+                    }
+
+                    Text(
+                        text = inputLabel,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.inkPrimary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    OutlinedTextField(
+                        value = state.labStudentInput,
+                        onValueChange = onInputChanged,
+                        placeholder = {
+                            Text(
+                                text = inputPlaceholder,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.inkTertiary
+                            )
+                        },
+                        minLines = 3,
+                        maxLines = 5,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = colors.cyan,
+                            unfocusedBorderColor = colors.surfaceOutline,
+                            focusedTextColor = colors.inkPrimary,
+                            unfocusedTextColor = colors.inkPrimary,
+                            cursorColor = colors.cyan
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("lab_reasoning_input")
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    if (!state.kvkkConsent) {
+                        Surface(
+                            color = colors.amberContainer,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, colors.amber.copy(alpha = 0.5f))
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Lock,
+                                        contentDescription = null,
+                                        tint = colors.amberBright,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "KVKK Anonim Yapay Zekâ Onayı Kapalı",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = colors.amberBright
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "kökiz Lab analizini çalıştırmak için anonim işleme onayını açabilirsin. İsim veya e-posta gönderilmez.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.inkSecondary
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                OutlinedButton(
+                                    onClick = onEnableKvkkConsent,
+                                    border = BorderStroke(1.dp, colors.amberBright),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.testTag("lab_enable_kvkk_button")
+                                ) {
+                                    Text("Onayı Aç", color = colors.amberBright)
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+
+                    Button(
+                        onClick = onRunAnalysis,
+                        enabled = state.labAiState !is AiUiState.Loading && state.kvkkConsent,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.violet,
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("lab_run_analysis_button")
+                    ) {
+                        if (state.labAiState is AiUiState.Loading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = Color.White,
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text("Bilişsel analiz yürütülüyor...")
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "${state.labMode.title} Analizini Başlat",
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+
+                    if (state.hasUsedGuestTrial(currentLabTrial)) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        GuestTrialInlineBanner(
+                            featureName = state.labMode.title,
+                            onSignUpClick = onOpenSignUp
                         )
                     }
-                }
-
-                if (state.hasUsedGuestTrial(currentLabTrial)) {
-                    Spacer(modifier = Modifier.height(14.dp))
-                    GuestTrialInlineBanner(
-                        featureName = state.labMode.title,
-                        onSignUpClick = onOpenSignUp
-                    )
                 }
             }
 

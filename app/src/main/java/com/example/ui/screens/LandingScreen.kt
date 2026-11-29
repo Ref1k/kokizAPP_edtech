@@ -175,8 +175,8 @@ fun KokizLaunchWelcomeScreen(
                         badge = "3. Adım • Pekiştirme",
                         title = "Bilgiyi Kalıcı Hale Getir",
                         description = "Sinaptik beyin ağıyla eğitim kademene uygun 3 alanda sonsuz soru çöz; yanlış cevap titreşimi ve ses desteğiyle bağlantılarını güçlendir.",
-                        highlightLabel = "Sinaptik, 3D Sahne ve Kütüphane",
-                        highlightDetail = "Türev ve kuvvet modellerini 3B sahnede döndürerek incele, Kütüphane ile sık yapılan yanılgıları tekrar et.",
+                        highlightLabel = "Sinaptik, 3D Lab ve Kütüphane",
+                        highlightDetail = "İstediğin fizik veya matematik sahnesini 3B Lab'da döndürerek incele, Kütüphane ile sık yapılan yanılgıları tekrar et.",
                         actionLabel = "Sinaptik'e Geç",
                         destination = KokizDestination.FETIH,
                         icon = Icons.Rounded.Bolt
@@ -1084,13 +1084,13 @@ fun LandingScreen(
                             }
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "3D Sahne",
+                                text = "3D Lab",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = colors.inkPrimary
                             )
                             Spacer(modifier = Modifier.height(5.dp))
                             Text(
-                                text = "Türev yüzeyi ve Newton kuvvet vektörlerini 3B döndür.",
+                                text = "İstediğin herhangi bir konuyu, akışı veya fizik sistemini 3B sahnede incele.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.inkSecondary
                             )

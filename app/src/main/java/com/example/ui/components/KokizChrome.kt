@@ -716,7 +716,7 @@ fun KokizAuthSheet(
                         }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Akış, kökiz Lab, 3D Sahne, kökiz Sohbet ve Sinaptik modüllerine sınırsız erişimin açık. Yapay zekâya gönderilen hiçbir analiz isteğine adın, soyadın, okul adın veya e-posta adresin dahil edilmez.",
+                            text = "Akış, kökiz Lab, 3D Lab, kökiz Sohbet ve Sinaptik modüllerine sınırsız erişimin açık. Yapay zekâya gönderilen hiçbir analiz isteğine adın, soyadın, okul adın veya e-posta adresin dahil edilmez.",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.inkSecondary
                         )

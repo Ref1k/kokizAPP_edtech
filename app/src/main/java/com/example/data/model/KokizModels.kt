@@ -12,7 +12,7 @@ enum class KokizDestination(val routeId: String, val label: String) {
     PROFIL("profil", "Profil"),
     AKIS("akis", "Akış"),
     LAB("kokiz_lab", "kökiz Lab"),
-    SAHNE_3D("sahne_3d", "3D Sahne"),
+    SAHNE_3D("sahne_3d", "3D Lab"),
     SOHBET("kokiz_sohbet", "kökiz Sohbet"),
     EKSIKLERIM("eksiklerim", "Eksiklerim"),
     FETIH("fetih", "Sinaptik"),
@@ -167,7 +167,7 @@ enum class GuestTrialFeature(val key: String, val displayName: String) {
     LAB_OTOPSI("lab_otopsi", "kökiz Lab • Düşünce Otopsisi"),
     FETIH("fetih", "Sinaptik"),
     SOHBET("sohbet", "kökiz Sohbet"),
-    SAHNE_3D("sahne_3d", "3D Sahne Keşfi");
+    SAHNE_3D("sahne_3d", "3D Lab Keşfi");
 
     companion object {
         fun forLabMode(mode: LabMode): GuestTrialFeature = when (mode) {
@@ -475,3 +475,116 @@ data class SinaptikLeaderboardEntry(
     val subject: String,
     val isCurrentUser: Boolean = false
 )
+
+data class DynamicLabScenario(
+    val id: String,
+    val subject: String,
+    val topic: String,
+    val question: String,
+    val solutionSteps: List<String>,
+    val rootHint: String,
+    val learningOutcome: String,
+    val isAiGenerated: Boolean = false
+) {
+    fun toQuestionCard(): QuestionCard = QuestionCard(
+        id = id,
+        topic = topic,
+        subject = subject,
+        difficulty = if (isAiGenerated) "Gemini Uyarlamalı" else "Kavramsal Senaryo",
+        question = question,
+        options = listOf("Senaryo Adımı"),
+        answer = 0,
+        rootHint = rootHint,
+        learningOutcome = learningOutcome,
+        optionDiagnostics = emptyMap(),
+        solutionSteps = solutionSteps
+    )
+}
+
+enum class Scene3DArchetype(val key: String) {
+    SURFACE_PLOT("surface_plot"),
+    RIGID_FORCES("rigid_forces"),
+    FLUID_WIND_FLOW("fluid_wind_flow"),
+    TANK_VOLUME("tank_volume"),
+    GEOMETRIC_SOLIDS("geometric_solids"),
+    ORBITAL_FIELD("orbital_field");
+
+    companion object {
+        fun fromKey(raw: String?): Scene3DArchetype =
+            entries.firstOrNull { it.key.equals(raw?.trim(), ignoreCase = true) } ?: RIGID_FORCES
+    }
+}
+
+data class Scene3DPrimitive(
+    val shape: String,
+    val x: Float,
+    val y: Float,
+    val z: Float,
+    val w: Float,
+    val h: Float,
+    val d: Float,
+    val colorRole: String,
+    val label: String,
+    val fillLevel: Float = 0f
+)
+
+data class Scene3DVector(
+    val startX: Float,
+    val startY: Float,
+    val startZ: Float,
+    val dirX: Float,
+    val dirY: Float,
+    val dirZ: Float,
+    val magnitude: Float,
+    val colorRole: String,
+    val label: String
+)
+
+data class Dynamic3DSceneSpec(
+    val id: String,
+    val promptUsed: String,
+    val title: String,
+    val subtitle: String,
+    val principleFormula: String,
+    val misconceptionNote: String,
+    val archetype: Scene3DArchetype,
+    val objects: List<Scene3DPrimitive>,
+    val vectors: List<Scene3DVector>,
+    val flowAxis: String = "x",
+    val flowEnabled: Boolean = false,
+    val surfaceFormulaType: String = "cubic",
+    val sliderLabel: String = "Parametre",
+    val sliderUnit: String = "",
+    val sliderMin: Float = 0f,
+    val sliderMax: Float = 10f,
+    val sliderDefault: Float = 5f,
+    val isAiGenerated: Boolean = false
+)
+
+enum class AkisSubMode(val key: String, val label: String) {
+    CONTINUOUS("continuous", "Sürekli Akış"),
+    QUICK_SCAN("quick_scan", "Hızlı Tarama Denemesi")
+}
+
+data class QuickScanDeficiency(
+    val questionId: String,
+    val subject: String,
+    val topic: String,
+    val misconceptionName: String,
+    val rootHint: String,
+    val learningOutcome: String,
+    val questionPrompt: String,
+    val selectedOptionText: String,
+    val correctOptionText: String
+)
+
+data class QuickScanReport(
+    val scopePrompt: String,
+    val questions: List<QuestionCard>,
+    val selectedAnswers: Map<Int, Int>,
+    val correctCount: Int,
+    val overallSummary: String,
+    val deficiencies: List<QuickScanDeficiency>,
+    val isAiGenerated: Boolean
+)
+

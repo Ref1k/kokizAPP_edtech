@@ -43,11 +43,13 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Leaderboard
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
@@ -57,6 +59,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -116,6 +119,7 @@ fun SinaptikScreen(
     state: KokizUiState,
     onStartRun: (level: EducationLevel, department: String, selectedAreas: List<String>) -> Unit,
     onSubmitAnswer: (Int) -> Pair<Boolean, Boolean>,
+    onTimeoutQuestion: () -> Boolean,
     onNextQuestion: () -> Unit,
     onSetPaused: (Boolean) -> Unit,
     onExitToSetup: () -> Unit,
@@ -133,8 +137,10 @@ fun SinaptikScreen(
     // 0 = Oyna (Setup), 1 = Sıralama (Ranking)
     var setupTab by remember { mutableIntStateOf(0) }
 
+    val isLevelLocked = state.isMemberSignedIn && state.localMember != null
     val profileLevel = state.localMember?.educationLevel ?: EducationLevel.LISE
-    var selectedLevel by remember(profileLevel) { mutableStateOf(profileLevel) }
+    var selectedLevel by remember(profileLevel, isLevelLocked) { mutableStateOf(profileLevel) }
+    val effectiveLevel = if (isLevelLocked) profileLevel else selectedLevel
     var departmentInput by remember(state.universityDepartment) {
         mutableStateOf(state.universityDepartment)
     }
@@ -276,14 +282,23 @@ fun SinaptikScreen(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = if (state.localMember != null) {
-                                "Profil kademesi algılandı: ${state.localMember.educationLevel.displayLabel}. İstersen aşağıdan değiştirip 3 alanını seçebilirsin."
+                            text = if (isLevelLocked) {
+                                "Profil kademesi algılandı ve kilitlendi: ${effectiveLevel.displayLabel}. Üyeler yalnızca kendi eğitim kademesinde yarışır."
                             } else {
                                 "Misafir modundasın. Kademeni ve yarışacağın 3 alanı seç; Gemini soruları kademene göre üretsin."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.inkSecondary
                         )
+
+                        if (isLevelLocked) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            AccentTag(
+                                text = "KADEME KİLİTLİ: ${effectiveLevel.displayLabel.uppercase()}",
+                                accentColor = colors.cyanBright,
+                                containerColor = colors.cyanContainer
+                            )
+                        }
 
                         Spacer(modifier = Modifier.height(12.dp))
 
@@ -292,10 +307,16 @@ fun SinaptikScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             EducationLevel.entries.forEach { level ->
-                                val selected = selectedLevel == level
+                                val selected = effectiveLevel == level
+                                val enabled = !isLevelLocked || selected
                                 Surface(
-                                    onClick = { selectedLevel = level },
-                                    color = if (selected) colors.violetContainer else colors.obsidianBase,
+                                    onClick = { if (!isLevelLocked) selectedLevel = level },
+                                    enabled = enabled,
+                                    color = when {
+                                        selected -> colors.violetContainer
+                                        !enabled -> colors.obsidianBase.copy(alpha = 0.45f)
+                                        else -> colors.obsidianBase
+                                    },
                                     shape = RoundedCornerShape(14.dp),
                                     border = BorderStroke(
                                         1.2.dp,
@@ -312,16 +333,24 @@ fun SinaptikScreen(
                                         horizontalArrangement = Arrangement.Center
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.School,
+                                            imageVector = if (isLevelLocked && selected) Icons.Rounded.Lock else Icons.Rounded.School,
                                             contentDescription = null,
-                                            tint = if (selected) colors.violetBright else colors.inkTertiary,
+                                            tint = when {
+                                                selected -> colors.violetBright
+                                                !enabled -> colors.inkTertiary.copy(alpha = 0.5f)
+                                                else -> colors.inkTertiary
+                                            },
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
                                             text = level.displayLabel,
                                             style = MaterialTheme.typography.titleSmall,
-                                            color = if (selected) colors.inkPrimary else colors.inkSecondary
+                                            color = when {
+                                                selected -> colors.inkPrimary
+                                                !enabled -> colors.inkTertiary.copy(alpha = 0.5f)
+                                                else -> colors.inkSecondary
+                                            }
                                         )
                                     }
                                 }
@@ -330,7 +359,7 @@ fun SinaptikScreen(
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        if (selectedLevel == EducationLevel.LISE) {
+                        if (effectiveLevel == EducationLevel.LISE) {
                             Text(
                                 text = "LİSE ALANLARI (3 ALAN SEÇ • ${selectedLiseAreas.size}/3)",
                                 style = MaterialTheme.typography.labelSmall,
@@ -508,7 +537,7 @@ fun SinaptikScreen(
 
                     Spacer(modifier = Modifier.height(18.dp))
 
-                    val chosenAreas = if (selectedLevel == EducationLevel.LISE) {
+                    val chosenAreas = if (effectiveLevel == EducationLevel.LISE) {
                         selectedLiseAreas.toList()
                     } else {
                         selectedUniAreas.toList()
@@ -519,7 +548,7 @@ fun SinaptikScreen(
                         onClick = {
                             soundSynth.muted = muted
                             soundSynth.playStart()
-                            onStartRun(selectedLevel, departmentInput, chosenAreas)
+                            onStartRun(effectiveLevel, departmentInput, chosenAreas)
                         },
                         enabled = canLaunch,
                         colors = ButtonDefaults.buttonColors(
@@ -582,6 +611,14 @@ fun SinaptikScreen(
                         soundSynth.playCorrect(run.streak + 1)
                     }
                 } else {
+                    soundSynth.playHit()
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    triggerWrongAnswerVibration(context)
+                }
+            },
+            onTimeoutQuestion = {
+                val timedOut = onTimeoutQuestion()
+                if (timedOut) {
                     soundSynth.playHit()
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     triggerWrongAnswerVibration(context)
@@ -905,6 +942,7 @@ private fun SinaptikGameplayStage(
     muted: Boolean,
     onToggleMute: () -> Unit,
     onSelectOption: (Int) -> Unit,
+    onTimeoutQuestion: () -> Unit,
     onNextQuestion: () -> Unit,
     onSetPaused: (Boolean) -> Unit,
     onRestart: () -> Unit,
@@ -927,6 +965,33 @@ private fun SinaptikGameplayStage(
     var flashAlpha by remember { mutableFloatStateOf(0f) }
     var flashColor by remember { mutableStateOf(Color.Transparent) }
     var lastObservedAnswered by remember { mutableIntStateOf(0) }
+
+    // 30-second countdown per question (pauses on pause or answer selection)
+    var secondsRemaining by remember(run.currentQuestion?.id, run.currentIndex, run.active) {
+        mutableIntStateOf(30)
+    }
+    LaunchedEffect(
+        run.active,
+        run.finished,
+        run.paused,
+        run.loadingInitial,
+        run.currentQuestion?.id,
+        run.currentIndex,
+        run.selectedOptionIndex
+    ) {
+        if (!run.active || run.finished || run.paused || run.loadingInitial ||
+            run.currentQuestion == null || run.selectedOptionIndex != null
+        ) {
+            return@LaunchedEffect
+        }
+        while (secondsRemaining > 0) {
+            kotlinx.coroutines.delay(1000L)
+            secondsRemaining -= 1
+        }
+        if (secondsRemaining <= 0) {
+            onTimeoutQuestion()
+        }
+    }
 
     LaunchedEffect(run.questionsAnswered) {
         if (run.questionsAnswered > lastObservedAnswered) {
@@ -1046,6 +1111,11 @@ private fun SinaptikGameplayStage(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     val untilBonus = 5 - (run.questionsAnswered % 5)
+                    val timerColor = when {
+                        secondsRemaining <= 5 -> colors.danger
+                        secondsRemaining <= 12 -> colors.amberBright
+                        else -> colors.cyanBright
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1056,13 +1126,54 @@ private fun SinaptikGameplayStage(
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.inkSecondary
                         )
-                        Text(
-                            text = "+1 Can için $untilBonus soru",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.success,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                color = timerColor.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, timerColor.copy(alpha = 0.45f)),
+                                modifier = Modifier.testTag("sinaptik_timer_badge")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Timer,
+                                        contentDescription = "Kalan süre",
+                                        tint = timerColor,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "$secondsRemaining sn",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = timerColor
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "+1 Can için $untilBonus soru",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.success,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+                    LinearProgressIndicator(
+                        progress = { (secondsRemaining / 30f).coerceIn(0f, 1f) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                        color = timerColor,
+                        trackColor = colors.surfaceHighlight
+                    )
                 }
             }
 

@@ -9,8 +9,11 @@ import com.example.data.DemoSeedData
 import com.example.data.local.LocalMemberProfile
 import com.example.data.local.SecurityUtils
 import com.example.data.model.AiUiState
+import com.example.data.model.AkisSubMode
 import com.example.data.model.ChatMessage
 import com.example.data.model.ChatRole
+import com.example.data.model.Dynamic3DSceneSpec
+import com.example.data.model.DynamicLabScenario
 import com.example.data.model.EducationLevel
 import com.example.data.model.GapStatus
 import com.example.data.model.GuestTrialFeature
@@ -21,6 +24,9 @@ import com.example.data.model.LabSessionDoc
 import com.example.data.model.LearningPaceMode
 import com.example.data.model.MisconceptionGapDoc
 import com.example.data.model.QuestionCard
+import com.example.data.model.QuickScanDeficiency
+import com.example.data.model.QuickScanReport
+import com.example.data.model.Scene3DArchetype
 import com.example.data.model.SinaptikCatalog
 import com.example.data.model.SinaptikLeaderboardEntry
 import com.example.data.model.SinaptikQuestion
@@ -101,6 +107,63 @@ data class SinaptikRunState(
         get() = connections.count { it.isDamaged }
 }
 
+data class ContinuousAkisState(
+    val topicPrompt: String = "",
+    val sessionActive: Boolean = false,
+    val sessionFinished: Boolean = false,
+    val loadingInitial: Boolean = false,
+    val loadingMore: Boolean = false,
+    val questions: List<QuestionCard> = emptyList(),
+    val currentIndex: Int = 0,
+    val batchIndex: Int = 0,
+    val solvedCount: Int = 0,
+    val correctCount: Int = 0,
+    val caughtMisconceptions: List<String> = emptyList(),
+    val selectedOptionIndex: Int? = null,
+    val answerSubmitted: Boolean = false,
+    val studentReasoning: String = "",
+    val aiState: AiUiState = AiUiState.Idle,
+    val usingLocalFallback: Boolean = false
+) {
+    val currentQuestion: QuestionCard?
+        get() = questions.getOrNull(currentIndex)
+}
+
+data class QuickScanState(
+    val scopePrompt: String = "",
+    val loading: Boolean = false,
+    val active: Boolean = false,
+    val questions: List<QuestionCard> = emptyList(),
+    val currentIndex: Int = 0,
+    val selectedAnswers: Map<Int, Int> = emptyMap(),
+    val report: QuickScanReport? = null,
+    val isAiGenerated: Boolean = false
+) {
+    val currentQuestion: QuestionCard?
+        get() = questions.getOrNull(currentIndex)
+}
+
+private val INITIAL_DEFAULT_3D_SCENE = Dynamic3DSceneSpec(
+    id = "default_turev_3d",
+    promptUsed = "Türev 3D yüzeyi ve mutlak ekstremum",
+    title = "Türev 3D Yüzeyi ve Ekstremum",
+    subtitle = "f(x) = x³ - 3x² - 9x + 5  |  [-2, 4] aralığı",
+    principleFormula = "f'(x) = 3x² - 6x - 9  |  Yerel Maks f(-1)=10, Mutlak Maks f(4)=17",
+    misconceptionNote = "Kapalı aralıkta yalnızca f'(x)=0 köklerine bakmak uç nokta f(4)=17 değerini kaçırmaya yol açar.",
+    archetype = Scene3DArchetype.SURFACE_PLOT,
+    objects = emptyList(),
+    vectors = emptyList(),
+    flowAxis = "none",
+    flowEnabled = false,
+    surfaceFormulaType = "cubic",
+    sliderLabel = "Teğet x",
+    sliderUnit = "",
+    sliderMin = -2f,
+    sliderMax = 4f,
+    sliderDefault = 1.2f,
+    isAiGenerated = false
+)
+
 data class KokizUiState(
     val currentDestination: KokizDestination = KokizDestination.ANA_MENU,
     val signedInUid: String? = null,
@@ -129,8 +192,11 @@ data class KokizUiState(
     val localAuthLoading: Boolean = false,
     val localAuthError: String? = null,
 
-    // Intent-first & Akış state
-    val flowIntentConfirmed: Boolean = false,
+    // Direct Akış (Continuous + Hızlı Tarama Denemesi) state
+    val akisSubMode: AkisSubMode = AkisSubMode.CONTINUOUS,
+    val continuousAkis: ContinuousAkisState = ContinuousAkisState(),
+    val quickScan: QuickScanState = QuickScanState(),
+    val flowIntentConfirmed: Boolean = true,
     val selectedIntentSubject: String = "Matematik",
     val customStudyTopic: String = "",
     val selectedFlowTopic: String? = null,
@@ -141,13 +207,23 @@ data class KokizUiState(
     val flowAiState: AiUiState = AiUiState.Idle,
     val completedQuestionIds: Set<String> = emptySet(),
 
-    // kökiz Lab state
+    // kökiz Lab dynamic scenario state
     val labMode: LabMode = LabMode.IKNA,
+    val labTopicPrompt: String = "",
+    val labScenarioLoading: Boolean = false,
+    val labScenarioError: String? = null,
+    val customLabScenario: DynamicLabScenario? = null,
     val selectedLabQuestionId: String = DemoSeedData.demoQuestions.first().id,
-    val selectedRuptureStepIndex: Int = 1,
+    val selectedRuptureStepIndex: Int = 0,
     val labStudentInput: String = "",
     val labAiState: AiUiState = AiUiState.Idle,
     val labSessions: List<LabSessionDoc> = emptyList(),
+
+    // Dynamic 3D Lab state
+    val scene3DPrompt: String = "",
+    val scene3DLoading: Boolean = false,
+    val scene3DError: String? = null,
+    val activeScene3D: Dynamic3DSceneSpec = INITIAL_DEFAULT_3D_SCENE,
 
     // Eksiklerim state
     val gaps: List<MisconceptionGapDoc> = DemoSeedData.initialGuestGaps,
@@ -216,7 +292,8 @@ data class KokizUiState(
         }
 
     val activeLabQuestion: QuestionCard
-        get() = DemoSeedData.demoQuestions.firstOrNull { it.id == selectedLabQuestionId }
+        get() = customLabScenario?.toQuestionCard()
+            ?: DemoSeedData.demoQuestions.firstOrNull { it.id == selectedLabQuestionId }
             ?: DemoSeedData.demoQuestions.first()
 
     fun resolveSubjectForGap(gap: MisconceptionGapDoc): String {
@@ -288,6 +365,10 @@ class KokizViewModel(
     private var labSessionsJob: Job? = null
     private var chatStreamJob: Job? = null
     private var sinaptikFetchJob: Job? = null
+    private var akisFetchJob: Job? = null
+    private var quickScanFetchJob: Job? = null
+    private var labScenarioJob: Job? = null
+    private var scene3DJob: Job? = null
     private var activeCloudUid: String? = null
 
     init {
@@ -1108,7 +1189,453 @@ class KokizViewModel(
         }
     }
 
-    // --- Akış Actions ---
+    // --- Direct Akış (Continuous + Hızlı Tarama Denemesi) Actions ---
+
+    fun selectAkisSubMode(subMode: AkisSubMode) {
+        _uiState.update { it.copy(akisSubMode = subMode) }
+    }
+
+    fun updateContinuousTopicPrompt(text: String) {
+        _uiState.update {
+            it.copy(continuousAkis = it.continuousAkis.copy(topicPrompt = text.take(220)))
+        }
+    }
+
+    fun startContinuousAkis(rawTopicPrompt: String) {
+        val state = _uiState.value
+        if (!state.kvkkConsent) {
+            _uiState.update {
+                it.copy(statusBanner = "Konu bazlı soru üretimi için KVKK anonim işleme onayını açmalısın.")
+            }
+            return
+        }
+        val cleanTopic = SecurityUtils.anonymizeForAi(
+            rawText = rawTopicPrompt.ifBlank { state.selectedIntentSubject },
+            activeMember = state.localMember
+        ).ifBlank { "Matematik" }
+        val level = state.localMember?.educationLevel ?: EducationLevel.LISE
+
+        akisFetchJob?.cancel()
+        _uiState.update {
+            it.copy(
+                akisSubMode = AkisSubMode.CONTINUOUS,
+                selectedIntentSubject = cleanTopic,
+                continuousAkis = ContinuousAkisState(
+                    topicPrompt = cleanTopic,
+                    sessionActive = true,
+                    sessionFinished = false,
+                    loadingInitial = true,
+                    loadingMore = false,
+                    questions = emptyList(),
+                    currentIndex = 0,
+                    batchIndex = 0
+                )
+            )
+        }
+
+        akisFetchJob = viewModelScope.launch {
+            val (batch, isFallback) = aiRepository.generateAkisQuestionBatch(
+                topicOrSubject = cleanTopic,
+                educationLevel = level,
+                count = 5,
+                batchIndex = 0,
+                recentStems = emptyList()
+            )
+            _uiState.update { current ->
+                current.copy(
+                    continuousAkis = current.continuousAkis.copy(
+                        loadingInitial = false,
+                        questions = batch,
+                        batchIndex = 1,
+                        usingLocalFallback = isFallback
+                    )
+                )
+            }
+        }
+    }
+
+    fun selectContinuousOption(index: Int) {
+        if (_uiState.value.continuousAkis.answerSubmitted) return
+        _uiState.update {
+            it.copy(continuousAkis = it.continuousAkis.copy(selectedOptionIndex = index))
+        }
+    }
+
+    fun updateContinuousReasoning(text: String) {
+        _uiState.update {
+            it.copy(continuousAkis = it.continuousAkis.copy(studentReasoning = text.take(500)))
+        }
+    }
+
+    fun submitContinuousAnswer() {
+        val state = _uiState.value
+        val session = state.continuousAkis
+        val selected = session.selectedOptionIndex ?: return
+        val question = session.currentQuestion ?: return
+
+        if (!consumeGuestTrialOrPrompt(GuestTrialFeature.AKIS)) return
+
+        val isCorrect = selected == question.answer
+        val updatedCompleted = if (isCorrect) {
+            state.completedQuestionIds + question.id
+        } else {
+            state.completedQuestionIds
+        }
+        val diag = question.optionDiagnostics[selected]
+        val misconceptionName = diag?.misconceptionName ?: "${question.topic} Kavram Yanılgısı"
+
+        _uiState.update { current ->
+            val updatedCaught = if (isCorrect) {
+                session.caughtMisconceptions
+            } else {
+                (session.caughtMisconceptions + misconceptionName).distinct()
+            }
+            current.copy(
+                completedQuestionIds = updatedCompleted,
+                continuousAkis = session.copy(
+                    answerSubmitted = true,
+                    solvedCount = session.solvedCount + 1,
+                    correctCount = if (isCorrect) session.correctCount + 1 else session.correctCount,
+                    caughtMisconceptions = updatedCaught,
+                    aiState = AiUiState.Idle
+                )
+            )
+        }
+
+        if (!isCorrect) {
+            recordMisconceptionGap(
+                questionId = question.id,
+                topic = question.topic,
+                misconceptionName = misconceptionName,
+                rootHint = question.rootHint,
+                learningOutcome = question.learningOutcome,
+                source = "akis",
+                aiRepairSummary = diag?.briefExplanation
+            )
+        }
+        maybePrefetchNextContinuousBatch()
+    }
+
+    fun nextContinuousQuestion() {
+        val state = _uiState.value
+        val session = state.continuousAkis
+        if (state.hasUsedGuestTrial(GuestTrialFeature.AKIS)) {
+            promptGuestLimitFor(GuestTrialFeature.AKIS)
+            return
+        }
+        val nextIdx = session.currentIndex + 1
+        if (nextIdx >= session.questions.size) {
+            val fallbackBatch = aiRepository.buildLocalAkisFallbackQuestions(
+                scope = session.topicPrompt,
+                count = 4,
+                batchIndex = session.batchIndex,
+                existingLower = session.questions.map { it.question.trim().lowercase() }.toSet()
+            )
+            _uiState.update { current ->
+                current.copy(
+                    continuousAkis = current.continuousAkis.copy(
+                        questions = current.continuousAkis.questions + fallbackBatch,
+                        currentIndex = nextIdx,
+                        batchIndex = current.continuousAkis.batchIndex + 1,
+                        selectedOptionIndex = null,
+                        answerSubmitted = false,
+                        studentReasoning = "",
+                        aiState = AiUiState.Idle
+                    )
+                )
+            }
+        } else {
+            _uiState.update { current ->
+                current.copy(
+                    continuousAkis = current.continuousAkis.copy(
+                        currentIndex = nextIdx,
+                        selectedOptionIndex = null,
+                        answerSubmitted = false,
+                        studentReasoning = "",
+                        aiState = AiUiState.Idle
+                    )
+                )
+            }
+        }
+        maybePrefetchNextContinuousBatch()
+    }
+
+    private fun maybePrefetchNextContinuousBatch() {
+        val state = _uiState.value
+        val session = state.continuousAkis
+        if (!session.sessionActive || session.sessionFinished || session.loadingMore) return
+        val remaining = session.questions.size - (session.currentIndex + 1)
+        if (remaining > 2) return
+
+        val targetBatch = session.batchIndex
+        val level = state.localMember?.educationLevel ?: EducationLevel.LISE
+        _uiState.update {
+            it.copy(continuousAkis = it.continuousAkis.copy(loadingMore = true))
+        }
+        viewModelScope.launch {
+            val (nextBatch, isFallback) = aiRepository.generateAkisQuestionBatch(
+                topicOrSubject = session.topicPrompt,
+                educationLevel = level,
+                count = 5,
+                batchIndex = targetBatch,
+                recentStems = session.questions.map { it.question }
+            )
+            _uiState.update { current ->
+                if (!current.continuousAkis.sessionActive) return@update current
+                current.copy(
+                    continuousAkis = current.continuousAkis.copy(
+                        loadingMore = false,
+                        questions = current.continuousAkis.questions + nextBatch,
+                        batchIndex = targetBatch + 1,
+                        usingLocalFallback = current.continuousAkis.usingLocalFallback || isFallback
+                    )
+                )
+            }
+        }
+    }
+
+    fun requestContinuousAiDiagnosis() {
+        val state = _uiState.value
+        if (!state.kvkkConsent) {
+            _uiState.update {
+                it.copy(
+                    continuousAkis = it.continuousAkis.copy(
+                        aiState = AiUiState.Error("Yapay zekâ teşhisi için KVKK anonim işleme onayını açmalısın.")
+                    )
+                )
+            }
+            return
+        }
+        val session = state.continuousAkis
+        val selected = session.selectedOptionIndex ?: return
+        val question = session.currentQuestion ?: return
+        val anonymizedReasoning = SecurityUtils.anonymizeForAi(
+            rawText = session.studentReasoning,
+            activeMember = state.localMember
+        )
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(continuousAkis = it.continuousAkis.copy(aiState = AiUiState.Loading))
+            }
+            val result = aiRepository.diagnoseFlowAnswer(
+                question = question,
+                selectedOptionIndex = selected,
+                studentReasoning = anonymizedReasoning
+            )
+            result.fold(
+                onSuccess = { diagnosis ->
+                    _uiState.update {
+                        it.copy(continuousAkis = it.continuousAkis.copy(aiState = AiUiState.Success(diagnosis)))
+                    }
+                    recordMisconceptionGap(
+                        questionId = question.id,
+                        topic = question.topic,
+                        misconceptionName = diagnosis.misconceptionName,
+                        rootHint = question.rootHint,
+                        learningOutcome = question.learningOutcome,
+                        source = "akis",
+                        aiRepairSummary = diagnosis.cognitiveTrigger
+                    )
+                },
+                onFailure = { err ->
+                    _uiState.update {
+                        it.copy(
+                            continuousAkis = it.continuousAkis.copy(
+                                aiState = AiUiState.Error(err.message ?: "Yapay zekâ analizi tamamlanamadı.")
+                            )
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun finishContinuousAkis() {
+        akisFetchJob?.cancel()
+        _uiState.update {
+            it.copy(
+                continuousAkis = it.continuousAkis.copy(
+                    sessionActive = false,
+                    sessionFinished = true,
+                    loadingInitial = false,
+                    loadingMore = false
+                )
+            )
+        }
+    }
+
+    fun resetContinuousAkis() {
+        akisFetchJob?.cancel()
+        _uiState.update {
+            it.copy(
+                continuousAkis = ContinuousAkisState(topicPrompt = it.continuousAkis.topicPrompt)
+            )
+        }
+    }
+
+    // --- Hızlı Tarama Denemesi (10 Soru -> Rapor -> Eksiklerim + YouTube) ---
+
+    fun updateQuickScanScope(text: String) {
+        _uiState.update {
+            it.copy(quickScan = it.quickScan.copy(scopePrompt = text.take(240)))
+        }
+    }
+
+    fun startQuickScan(rawScope: String) {
+        val state = _uiState.value
+        if (!state.kvkkConsent) {
+            _uiState.update {
+                it.copy(statusBanner = "Hızlı Tarama Denemesi oluşturmak için KVKK anonim işleme onayını açmalısın.")
+            }
+            return
+        }
+        if (!consumeGuestTrialOrPrompt(GuestTrialFeature.AKIS)) return
+
+        val cleanScope = SecurityUtils.anonymizeForAi(
+            rawText = rawScope,
+            activeMember = state.localMember
+        ).ifBlank { state.selectedIntentSubject.ifBlank { "Matematik ve Fizik Temelleri" } }
+        val level = state.localMember?.educationLevel ?: EducationLevel.LISE
+
+        quickScanFetchJob?.cancel()
+        _uiState.update {
+            it.copy(
+                akisSubMode = AkisSubMode.QUICK_SCAN,
+                quickScan = QuickScanState(
+                    scopePrompt = cleanScope,
+                    loading = true,
+                    active = true,
+                    questions = emptyList(),
+                    currentIndex = 0,
+                    selectedAnswers = emptyMap(),
+                    report = null
+                )
+            )
+        }
+
+        quickScanFetchJob = viewModelScope.launch {
+            val (questions, isFallback) = aiRepository.generateAkisQuestionBatch(
+                topicOrSubject = cleanScope,
+                educationLevel = level,
+                count = 10,
+                batchIndex = 0,
+                recentStems = emptyList()
+            )
+            _uiState.update { current ->
+                current.copy(
+                    quickScan = current.quickScan.copy(
+                        loading = false,
+                        questions = questions.take(10),
+                        isAiGenerated = !isFallback
+                    )
+                )
+            }
+        }
+    }
+
+    fun selectQuickScanOption(optionIndex: Int) {
+        val scan = _uiState.value.quickScan
+        if (!scan.active || scan.loading || scan.report != null) return
+        _uiState.update { current ->
+            current.copy(
+                quickScan = current.quickScan.copy(
+                    selectedAnswers = current.quickScan.selectedAnswers + (scan.currentIndex to optionIndex)
+                )
+            )
+        }
+    }
+
+    fun nextQuickScanQuestionOrFinish() {
+        val scan = _uiState.value.quickScan
+        if (!scan.active || scan.questions.isEmpty()) return
+        if (scan.currentIndex < scan.questions.lastIndex) {
+            _uiState.update {
+                it.copy(quickScan = it.quickScan.copy(currentIndex = scan.currentIndex + 1))
+            }
+            return
+        }
+
+        // Complete 10-question scan -> build report + automatically record weak topics to Eksiklerim
+        var correctCount = 0
+        val deficiencies = mutableListOf<QuickScanDeficiency>()
+        scan.questions.forEachIndexed { idx, q ->
+            val selected = scan.selectedAnswers[idx]
+            if (selected == q.answer) {
+                correctCount++
+            } else {
+                val diag = selected?.let { q.optionDiagnostics[it] }
+                val misconceptionName = diag?.misconceptionName ?: "${q.topic} Kavram Eksikliği"
+                val selectedText = selected?.let { q.options.getOrNull(it) } ?: "Boş bırakıldı"
+                val correctText = q.options.getOrNull(q.answer).orEmpty()
+
+                deficiencies.add(
+                    QuickScanDeficiency(
+                        questionId = q.id,
+                        subject = q.subject,
+                        topic = q.topic,
+                        misconceptionName = misconceptionName,
+                        rootHint = q.rootHint,
+                        learningOutcome = q.learningOutcome,
+                        questionPrompt = q.question,
+                        selectedOptionText = selectedText,
+                        correctOptionText = correctText
+                    )
+                )
+
+                recordMisconceptionGap(
+                    questionId = q.id,
+                    topic = q.topic,
+                    misconceptionName = misconceptionName,
+                    rootHint = q.rootHint,
+                    learningOutcome = q.learningOutcome,
+                    source = "akis",
+                    aiRepairSummary = "Hızlı Tarama Denemesi (${scan.scopePrompt}) sonucunda tespit edildi: ${q.rootHint}"
+                )
+            }
+        }
+
+        val total = scan.questions.size
+        val summary = when {
+            deficiencies.isEmpty() ->
+                "'${scan.scopePrompt}' taramasında $total/$total tam başarı! Temel kavramların tamamı sağlam görünüyor."
+            correctCount >= (total * 0.7f) ->
+                "'${scan.scopePrompt}' taramasında $correctCount/$total doğru yaptın. Öne çıkan ${deficiencies.size} konu Eksiklerim listene eklendi; YouTube konu anlatımlarıyla hızla kapatabilirsin."
+            else ->
+                "'${scan.scopePrompt}' taramasında $correctCount/$total doğru yaptın. Tespit edilen ${deficiencies.size} kavram yanılgısı öncelikli olarak Eksiklerim listene kaydedildi."
+        }
+
+        val report = QuickScanReport(
+            scopePrompt = scan.scopePrompt,
+            questions = scan.questions,
+            selectedAnswers = scan.selectedAnswers,
+            correctCount = correctCount,
+            overallSummary = summary,
+            deficiencies = deficiencies,
+            isAiGenerated = scan.isAiGenerated
+        )
+
+        _uiState.update {
+            it.copy(
+                quickScan = it.quickScan.copy(
+                    active = false,
+                    report = report
+                ),
+                statusBanner = if (deficiencies.isNotEmpty()) {
+                    "Tarama tamamlandı: ${deficiencies.size} eksik konu Eksiklerim'e eklendi."
+                } else {
+                    "Tebrikler! 10 soruluk taramayı eksiksiz tamamladın."
+                }
+            )
+        }
+    }
+
+    fun resetQuickScan() {
+        quickScanFetchJob?.cancel()
+        _uiState.update {
+            it.copy(quickScan = QuickScanState(scopePrompt = it.quickScan.scopePrompt))
+        }
+    }
 
     fun selectFlowTopic(topic: String?) {
         _uiState.update {
@@ -1135,12 +1662,10 @@ class KokizViewModel(
     fun submitFlowAnswer() {
         val state = _uiState.value
         val selected = state.selectedOptionIndex ?: return
-        // Enforce 1 free Akış question trial for guests
         if (!consumeGuestTrialOrPrompt(GuestTrialFeature.AKIS)) return
 
         val question = state.activeFlowQuestion
         val isCorrect = selected == question.answer
-
         val updatedCompleted = if (isCorrect) {
             state.completedQuestionIds + question.id
         } else {
@@ -1247,22 +1772,130 @@ class KokizViewModel(
         }
     }
 
-    // --- kökiz Lab Actions ---
+    // --- kökiz Lab Dynamic Actions ---
 
     fun selectLabMode(mode: LabMode) {
+        val prevScenario = _uiState.value.customLabScenario
+        val currentTopic = _uiState.value.labTopicPrompt.trim()
         _uiState.update {
             it.copy(
                 labMode = mode,
+                labAiState = AiUiState.Idle,
+                selectedRuptureStepIndex = 0
+            )
+        }
+        if (prevScenario != null && currentTopic.isNotEmpty()) {
+            generateCustomLabScenario(currentTopic)
+        }
+    }
+
+    fun updateLabTopicPrompt(text: String) {
+        _uiState.update {
+            it.copy(
+                labTopicPrompt = text.take(240),
+                labScenarioError = null
+            )
+        }
+    }
+
+    fun generateCustomLabScenario(rawTopic: String) {
+        val state = _uiState.value
+        val cleaned = SecurityUtils.anonymizeForAi(rawTopic, state.localMember)
+        if (cleaned.isBlank()) {
+            _uiState.update {
+                it.copy(labScenarioError = "Lütfen üzerinde çalışmak istediğin bir konu veya senaryo yaz.")
+            }
+            return
+        }
+        if (!state.kvkkConsent) {
+            _uiState.update {
+                it.copy(labScenarioError = "Senaryoyu yapay zekâ ile hazırlamak için KVKK onayını açmalısın.")
+            }
+            return
+        }
+        val level = state.localMember?.educationLevel ?: EducationLevel.LISE
+        val mode = state.labMode
+        labScenarioJob?.cancel()
+        _uiState.update {
+            it.copy(
+                labTopicPrompt = cleaned,
+                labScenarioLoading = true,
+                labScenarioError = null,
+                labAiState = AiUiState.Idle,
+                selectedRuptureStepIndex = 0
+            )
+        }
+        labScenarioJob = viewModelScope.launch {
+            val scenario = aiRepository.generateLabScenario(
+                mode = mode,
+                topicPrompt = cleaned,
+                educationLevel = level
+            )
+            _uiState.update {
+                it.copy(
+                    labScenarioLoading = false,
+                    customLabScenario = scenario,
+                    selectedRuptureStepIndex = 0
+                )
+            }
+        }
+    }
+
+    fun clearCustomLabScenario() {
+        labScenarioJob?.cancel()
+        _uiState.update {
+            it.copy(
+                customLabScenario = null,
+                labScenarioLoading = false,
+                labScenarioError = null,
+                labStudentInput = "",
                 labAiState = AiUiState.Idle
             )
         }
     }
 
     fun selectLabQuestion(questionId: String) {
+        val matched = DemoSeedData.demoQuestions.firstOrNull { it.id == questionId }
         _uiState.update {
             it.copy(
                 selectedLabQuestionId = questionId,
-                selectedRuptureStepIndex = 1,
+                customLabScenario = matched?.let { q ->
+                    DynamicLabScenario(
+                        id = q.id,
+                        subject = q.subject,
+                        topic = q.topic,
+                        question = q.question,
+                        solutionSteps = q.solutionSteps,
+                        rootHint = q.rootHint,
+                        learningOutcome = q.learningOutcome,
+                        isAiGenerated = false
+                    )
+                },
+                labTopicPrompt = matched?.topic.orEmpty(),
+                selectedRuptureStepIndex = 0,
+                labAiState = AiUiState.Idle
+            )
+        }
+    }
+
+    fun openQuestionInLab(question: QuestionCard) {
+        _uiState.update {
+            it.copy(
+                currentDestination = KokizDestination.LAB,
+                labMode = LabMode.OTOPSI,
+                labTopicPrompt = question.topic,
+                customLabScenario = DynamicLabScenario(
+                    id = question.id,
+                    subject = question.subject,
+                    topic = question.topic,
+                    question = question.question,
+                    solutionSteps = question.solutionSteps,
+                    rootHint = question.rootHint,
+                    learningOutcome = question.learningOutcome,
+                    isAiGenerated = false
+                ),
+                selectedRuptureStepIndex = 0,
+                labStudentInput = "",
                 labAiState = AiUiState.Idle
             )
         }
@@ -1279,14 +1912,42 @@ class KokizViewModel(
     fun openGapInLab(gap: MisconceptionGapDoc) {
         val matchedQuestion = DemoSeedData.demoQuestions.firstOrNull { it.id == gap.questionId }
             ?: DemoSeedData.demoQuestions.firstOrNull { it.topic == gap.topic }
-            ?: DemoSeedData.demoQuestions.first()
+        val scenario = if (matchedQuestion != null) {
+            DynamicLabScenario(
+                id = matchedQuestion.id,
+                subject = matchedQuestion.subject,
+                topic = matchedQuestion.topic,
+                question = matchedQuestion.question,
+                solutionSteps = matchedQuestion.solutionSteps,
+                rootHint = matchedQuestion.rootHint,
+                learningOutcome = matchedQuestion.learningOutcome,
+                isAiGenerated = false
+            )
+        } else {
+            DynamicLabScenario(
+                id = "lab_gap_${gap.id}",
+                subject = _uiState.value.resolveSubjectForGap(gap),
+                topic = gap.topic,
+                question = "'${gap.topic}' konusunda tespit edilen '${gap.misconceptionName}' yanılgısını inceleyelim: Bu kavramı hangi temel varsayım altında uygularsın?",
+                solutionSteps = listOf(
+                    "1. '${gap.topic}' için temel tanım ve geçerlilik koşulunu yaz.",
+                    "2. '${gap.misconceptionName}' hatasının tetiklendiği adımı incele.",
+                    "3. Kök ipucu ile doğrula: ${gap.rootHint}"
+                ),
+                rootHint = gap.rootHint,
+                learningOutcome = gap.learningOutcome,
+                isAiGenerated = false
+            )
+        }
 
         _uiState.update {
             it.copy(
                 currentDestination = KokizDestination.LAB,
                 labMode = LabMode.OTOPSI,
-                selectedLabQuestionId = matchedQuestion.id,
-                labStudentInput = "Bu soruda '${gap.misconceptionName}' yanılgısına düştüm; kırılma noktamı görmek istiyorum.",
+                labTopicPrompt = gap.topic,
+                customLabScenario = scenario,
+                selectedLabQuestionId = matchedQuestion?.id ?: DemoSeedData.demoQuestions.first().id,
+                labStudentInput = "Bu konuda '${gap.misconceptionName}' yanılgısına düştüm; kırılma noktamı görmek istiyorum.",
                 labAiState = AiUiState.Idle
             )
         }
@@ -1366,6 +2027,60 @@ class KokizViewModel(
                     }
                 }
             )
+        }
+    }
+
+    // --- Dynamic 3D Lab Actions ---
+
+    fun updateScene3DPrompt(text: String) {
+        _uiState.update {
+            it.copy(
+                scene3DPrompt = text.take(260),
+                scene3DError = null
+            )
+        }
+    }
+
+    fun generateDynamic3DScene(rawPrompt: String) {
+        val state = _uiState.value
+        val cleaned = SecurityUtils.anonymizeForAi(rawPrompt, state.localMember)
+        if (cleaned.isBlank()) {
+            _uiState.update {
+                it.copy(scene3DError = "Lütfen 3 boyutlu görmek istediğin konuyu veya sahneyi yaz.")
+            }
+            return
+        }
+        if (!trySwitch3DScene()) return
+
+        if (!state.kvkkConsent) {
+            val localScene = aiRepository.buildLocalDynamic3DScene(cleaned)
+            _uiState.update {
+                it.copy(
+                    scene3DPrompt = cleaned,
+                    activeScene3D = localScene,
+                    scene3DError = null,
+                    statusBanner = "KVKK onayı kapalı olduğu için yerel 3D sahne oluşturuldu."
+                )
+            }
+            return
+        }
+
+        scene3DJob?.cancel()
+        _uiState.update {
+            it.copy(
+                scene3DPrompt = cleaned,
+                scene3DLoading = true,
+                scene3DError = null
+            )
+        }
+        scene3DJob = viewModelScope.launch {
+            val spec = aiRepository.generateDynamic3DScene(cleaned)
+            _uiState.update {
+                it.copy(
+                    scene3DLoading = false,
+                    activeScene3D = spec
+                )
+            }
         }
     }
 
@@ -1495,11 +2210,12 @@ class KokizViewModel(
         _uiState.update {
             it.copy(
                 currentDestination = KokizDestination.AKIS,
+                akisSubMode = AkisSubMode.CONTINUOUS,
                 selectedIntentSubject = subjectName,
-                flowIntentConfirmed = false,
                 statusBanner = null
             )
         }
+        startContinuousAkis(subjectName)
     }
 
     fun openSubjectInEksiklerim(subjectName: String) {
@@ -1716,13 +2432,18 @@ class KokizViewModel(
         selectedAreas: List<String>
     ) {
         val state = _uiState.value
+        val effectiveLevel = if (state.isMemberSignedIn && state.localMember != null) {
+            state.localMember.educationLevel
+        } else {
+            level
+        }
         val cleanAreas = selectedAreas
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .distinct()
             .take(3)
             .ifEmpty { listOf("İngilizce", "Matematik", "Fizik") }
-        val cleanDept = if (level == EducationLevel.UNIVERSITE) department.trim().take(80) else ""
+        val cleanDept = if (effectiveLevel == EducationLevel.UNIVERSITE) department.trim().take(80) else ""
 
         if (cleanDept.isNotEmpty() && cleanDept != state.universityDepartment) {
             updateUniversityDepartment(cleanDept)
@@ -1738,8 +2459,6 @@ class KokizViewModel(
         if (!tryStartFetihRun()) return
 
         sinaptikFetchJob?.cancel()
-        // Provide immediate playable fallback seed if Gemini takes a moment, OR show crisp loading & launch!
-        // Here we fetch fresh Gemini batch 0 directly with a short loading indicator (or fallback if timeout/offline).
         _uiState.update {
             it.copy(
                 sinaptik = SinaptikRunState(
@@ -1748,7 +2467,7 @@ class KokizViewModel(
                     paused = false,
                     loadingInitial = true,
                     loadingMore = false,
-                    level = level,
+                    level = effectiveLevel,
                     department = cleanDept,
                     selectedAreas = cleanAreas,
                     questions = emptyList(),
@@ -1770,7 +2489,7 @@ class KokizViewModel(
 
         sinaptikFetchJob = viewModelScope.launch {
             val (batch, isFallback) = aiRepository.generateSinaptikBatch(
-                educationLevel = level,
+                educationLevel = effectiveLevel,
                 anonymizedDepartment = cleanDept,
                 selectedAreas = cleanAreas,
                 batchIndex = 0,
@@ -1893,6 +2612,84 @@ class KokizViewModel(
         }
 
         return isCorrect to lifeBonusGranted
+    }
+
+    /**
+     * Triggered when the 30-second countdown reaches 0 in Sinaptik.
+     * Marks the question timed-out/wrong, damages a synapse, deducts 1 life, and records misconception.
+     */
+    fun timeoutSinaptikQuestion(): Boolean {
+        val run = _uiState.value.sinaptik
+        if (!run.active || run.finished || run.paused || run.loadingInitial || run.selectedOptionIndex != null) {
+            return false
+        }
+        val q = run.currentQuestion ?: return false
+
+        val newAnswered = run.questionsAnswered + 1
+        val nodeIndex = run.connections.size
+        val ringLayer = nodeIndex / 10
+        val angleDeg = (nodeIndex * 137.508f) % 360f
+        val damagedNode = SynapseNode(
+            id = nodeIndex + 1,
+            area = q.area,
+            angleDeg = angleDeg,
+            ringLayer = ringLayer,
+            isDamaged = true,
+            questionNumber = newAnswered
+        )
+
+        var newLives = (run.lives - 1).coerceAtLeast(0)
+        var lifeBonusGranted = false
+        if (newLives > 0 && newAnswered % 5 == 0) {
+            newLives += 1
+            lifeBonusGranted = true
+        }
+
+        val feedbackText = if (lifeBonusGranted) {
+            "Süre doldu (30 sn)  •  Bağlantı hasar aldı (-1 Can)  •  ${newAnswered}. Soru Bonusu: +1 Can"
+        } else {
+            "Süre doldu (30 sn)  •  Bağlantı hasar aldı (-1 Can): ${q.misconceptionName}"
+        }
+        val updatedCaught = (run.caughtMisconceptions + q.misconceptionName).distinct()
+        val isGameOver = newLives <= 0
+
+        _uiState.update {
+            it.copy(
+                sinaptik = it.sinaptik.copy(
+                    selectedOptionIndex = -1,
+                    lives = newLives,
+                    questionsAnswered = newAnswered,
+                    streak = 0,
+                    connections = run.connections + damagedNode,
+                    caughtMisconceptions = updatedCaught,
+                    lastFeedback = feedbackText,
+                    lastFeedbackGood = false,
+                    lastLifeBonusAwarded = lifeBonusGranted,
+                    finished = isGameOver,
+                    active = !isGameOver
+                )
+            )
+        }
+
+        recordArenaMisconception(
+            questionId = q.id,
+            topic = "${q.area} (${q.educationLevel.displayLabel})",
+            misconceptionName = q.misconceptionName,
+            rootHint = q.rootHint,
+            learningOutcome = q.learningOutcome
+        )
+
+        if (isGameOver) {
+            recordSinaptikRunScores(
+                level = run.level,
+                totalScore = run.score,
+                areaScores = run.areaScores
+            )
+        } else {
+            maybePrefetchNextSinaptikBatch()
+        }
+
+        return true
     }
 
     fun advanceSinaptikQuestion() {

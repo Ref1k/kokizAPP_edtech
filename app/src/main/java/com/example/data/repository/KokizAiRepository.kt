@@ -1,10 +1,17 @@
 package com.example.data.repository
 
 import android.util.Log
+import com.example.data.DemoSeedData
 import com.example.data.model.AiDiagnosisResult
+import com.example.data.model.Dynamic3DSceneSpec
+import com.example.data.model.DynamicLabScenario
 import com.example.data.model.EducationLevel
 import com.example.data.model.LabMode
+import com.example.data.model.OptionDiagnostic
 import com.example.data.model.QuestionCard
+import com.example.data.model.Scene3DArchetype
+import com.example.data.model.Scene3DPrimitive
+import com.example.data.model.Scene3DVector
 import com.example.data.model.SinaptikQuestion
 import com.example.data.model.StudyProgramItem
 import com.google.firebase.Firebase
@@ -123,6 +130,148 @@ class KokizAiRepository {
                 responseSchema = sinaptikBatchSchema
                 temperature = 0.55f
                 maxOutputTokens = 1800
+            }
+        )
+    }
+
+    private val labScenarioSchema = Schema.obj(
+        properties = mapOf(
+            "subject" to Schema.string(description = "Ders adı (ör. Matematik, Fizik, Biyoloji, Tarih, Kimya, İngilizce)"),
+            "topic" to Schema.string(description = "Odak konu başlığı"),
+            "question" to Schema.string(description = "Kullanıcının girdiği konuya özel net senaryo veya problem metni (en fazla 3 cümle)"),
+            "solutionSteps" to Schema.array(
+                items = Schema.string(),
+                description = "4 ile 5 arası numaralı çözüm adımı (1. ..., 2. ...)"
+            ),
+            "rootHint" to Schema.string(description = "Bu konudaki yaygın yanılgıyı aydınlatan 1-2 cümlelik kök ipucu"),
+            "learningOutcome" to Schema.string(description = "1 cümlelik hedef kazanım")
+        )
+    )
+
+    private val dynamic3DSchema = Schema.obj(
+        properties = mapOf(
+            "title" to Schema.string(description = "Kısa ve net 3B sahne başlığı"),
+            "subtitle" to Schema.string(description = "1 cümlelik sahne açıklaması"),
+            "principleFormula" to Schema.string(description = "Kısa fizik/matematik ilkesi veya formülü"),
+            "misconceptionNote" to Schema.string(description = "Bu sahnede sık yapılan 1 cümlelik kavram yanılgısı uyarısı"),
+            "archetype" to Schema.enumeration(
+                values = listOf(
+                    "surface_plot",
+                    "rigid_forces",
+                    "fluid_wind_flow",
+                    "tank_volume",
+                    "geometric_solids",
+                    "orbital_field"
+                ),
+                description = "Sahneye en uygun 3B görselleştirme arketipi"
+            ),
+            "flowEnabled" to Schema.boolean(description = "Rüzgar, akışkan veya akım parçacıkları gösterilsin mi"),
+            "flowAxis" to Schema.enumeration(
+                values = listOf("x", "y", "radial", "none"),
+                description = "Akış veya rüzgar yönü"
+            ),
+            "surfaceFormulaType" to Schema.enumeration(
+                values = listOf("cubic", "paraboloid", "wave", "saddle"),
+                description = "surface_plot seçilirse kullanılacak yüzey tipi"
+            ),
+            "sliderLabel" to Schema.string(description = "Etkileşimli sürgü etiketi (en fazla 2 kelime, ör. Hız v, Kuvvet F, Debi Q, Yarıçap r)"),
+            "sliderUnit" to Schema.string(description = "Birim (ör. N, m/s, L/s, cm, rad)"),
+            "sliderMin" to Schema.double(description = "Sürgü alt sınırı"),
+            "sliderMax" to Schema.double(description = "Sürgü üst sınırı"),
+            "sliderDefault" to Schema.double(description = "Varsayılan başlangıç değeri"),
+            "objects" to Schema.array(
+                items = Schema.obj(
+                    properties = mapOf(
+                        "shape" to Schema.enumeration(values = listOf("box", "cylinder", "sphere", "cone")),
+                        "x" to Schema.double(description = "-2.2 ile 2.2 arası merkez X"),
+                        "y" to Schema.double(description = "-1.2 ile 1.8 arası taban/merkez Y"),
+                        "z" to Schema.double(description = "-1.8 ile 1.8 arası merkez Z"),
+                        "w" to Schema.double(description = "0.4 ile 2.6 arası genişlik/çap"),
+                        "h" to Schema.double(description = "0.4 ile 2.6 arası yükseklik"),
+                        "d" to Schema.double(description = "0.4 ile 2.6 arası derinlik"),
+                        "colorRole" to Schema.enumeration(values = listOf("violet", "cyan", "amber", "success", "danger", "neutral")),
+                        "label" to Schema.string(description = "Kısa nesne etiketi (ör. Kanat, Tank, Kütle m)"),
+                        "fillLevel" to Schema.double(description = "0.0 ile 1.0 arası doluluk oranı")
+                    )
+                ),
+                description = "Sahnede çizilecek 1 ile 5 arası 3B nesne"
+            ),
+            "vectors" to Schema.array(
+                items = Schema.obj(
+                    properties = mapOf(
+                        "startX" to Schema.double(),
+                        "startY" to Schema.double(),
+                        "startZ" to Schema.double(),
+                        "dirX" to Schema.double(),
+                        "dirY" to Schema.double(),
+                        "dirZ" to Schema.double(),
+                        "magnitude" to Schema.double(description = "0.5 ile 2.0 arası göreli ok uzunluğu"),
+                        "colorRole" to Schema.enumeration(values = listOf("violet", "cyan", "amber", "success", "danger")),
+                        "label" to Schema.string(description = "Kısa vektör etiketi (ör. F, N, G, v, Q)")
+                    )
+                ),
+                description = "0 ile 6 arası 3B vektör oku"
+            )
+        )
+    )
+
+    private val akisQuestionsSchema = Schema.obj(
+        properties = mapOf(
+            "questions" to Schema.array(
+                items = Schema.obj(
+                    properties = mapOf(
+                        "subject" to Schema.string(description = "Ders adı"),
+                        "topic" to Schema.string(description = "Alt konu başlığı"),
+                        "difficulty" to Schema.string(description = "Kısa seviye etiketi"),
+                        "question" to Schema.string(description = "Net, anlaşılır Türkçe soru kökü"),
+                        "options" to Schema.array(
+                            items = Schema.string(),
+                            description = "Tam olarak 4 kısa seçenek"
+                        ),
+                        "answer" to Schema.integer(description = "Doğru seçeneğin 0..3 arası indeksi"),
+                        "rootHint" to Schema.string(description = "1-2 cümlelik kök ipucu"),
+                        "learningOutcome" to Schema.string(description = "1 cümlelik hedef kazanım"),
+                        "wrongMisconceptionName" to Schema.string(description = "Bu soruda sık yapılan kök yanılgı adı (en fazla 6 kelime)"),
+                        "wrongBriefExplanation" to Schema.string(description = "Yanlış seçeneğin neden hatalı olduğunu anlatan 1-2 cümle")
+                    )
+                ),
+                description = "İstenen sayıda 4 şıklı kavram sorusu"
+            )
+        )
+    )
+
+    private val labScenarioModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = FAST_MODEL_NAME,
+            generationConfig = generationConfig {
+                responseMimeType = "application/json"
+                responseSchema = labScenarioSchema
+                temperature = 0.45f
+                maxOutputTokens = 1000
+            }
+        )
+    }
+
+    private val dynamic3DModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = FAST_MODEL_NAME,
+            generationConfig = generationConfig {
+                responseMimeType = "application/json"
+                responseSchema = dynamic3DSchema
+                temperature = 0.45f
+                maxOutputTokens = 1600
+            }
+        )
+    }
+
+    private val akisBatchModel by lazy {
+        Firebase.ai.generativeModel(
+            modelName = FAST_MODEL_NAME,
+            generationConfig = generationConfig {
+                responseMimeType = "application/json"
+                responseSchema = akisQuestionsSchema
+                temperature = 0.5f
+                maxOutputTokens = 3200
             }
         )
     }
@@ -359,7 +508,7 @@ class KokizAiRepository {
                 timeSlot = "17:00 - 17:40",
                 subject = secondarySubject,
                 topic = "Haftalık Pekiştirme",
-                goalNote = "Sinaptik ve 3D Sahne ile haftalık kavram kazanımlarını test et.",
+                goalNote = "Sinaptik ve 3D Lab ile haftalık kavram kazanımlarını test et.",
                 source = "ai",
                 createdAt = now + 3
             )
@@ -850,6 +999,624 @@ class KokizAiRepository {
         } catch (e: Exception) {
             Log.e(AI_TAG, "Firebase AI diagnosis failed", e)
             Result.failure(Exception(e.localizedMessage ?: "Yapay zekâ analizi şu an tamamlanamadı."))
+        }
+    }
+
+    /**
+     * Generates an open-ended, mode-calibrated scenario for kökiz Lab (Beni İkna Et / Nerede Koptun / Düşünce Otopsisi).
+     * Privacy invariant: NEVER accepts or transmits student name, surname, email, or school.
+     */
+    suspend fun generateLabScenario(
+        mode: LabMode,
+        topicPrompt: String,
+        educationLevel: EducationLevel
+    ): DynamicLabScenario {
+        val cleanTopic = topicPrompt.trim().take(240).ifBlank { "Türev ve Mutlak Maksimum/Minimum" }
+        val modeInstructions = when (mode) {
+            LabMode.IKNA -> "Mod: BENİ İKNA ET. Öğrencinin kavramsal olarak savunması veya çürütmesi gereken iddialı bir senaryo/soru üret."
+            LabMode.KOPMA -> "Mod: NEREDE KOPTUN. Bir problem üret ve çözümünü 4-5 net adıma böl; adımlardan birinde ince bir bilişsel geçiş olsun."
+            LabMode.OTOPSI -> "Mod: DÜŞÜNCE OTOPSİSİ. Öğrencinin sık yanlış yaptığı bir problem kur ve hangi adımda yanılgı doğduğunu incelemesine imkan tanı."
+        }
+        val prompt = buildString {
+            appendLine("Sen 'kökiz Lab' dinamik senaryo üreticisisin.")
+            appendLine(modeInstructions)
+            appendLine("Eğitim kademesi: ${educationLevel.displayLabel}")
+            appendLine("Kullanıcının çalışmak istediği konu/senaryo: \"$cleanTopic\"")
+            appendLine("Kurallar: Sadece Türkçe yaz, emoji kullanma, kişisel veri isteme.")
+        }
+
+        return try {
+            val response = withContext(Dispatchers.IO) {
+                withTimeout(PRIMARY_AI_TIMEOUT_MS) {
+                    labScenarioModel.generateContent(prompt)
+                }
+            }
+            val raw = response.text?.takeIf { it.isNotBlank() }
+                ?: throw IllegalStateException("Boş senaryo yanıtı")
+            val json = JSONObject(raw)
+            val stepsArr = json.optJSONArray("solutionSteps")
+            val steps = buildList {
+                if (stepsArr != null) {
+                    for (i in 0 until stepsArr.length()) {
+                        val s = stepsArr.optString(i).trim()
+                        if (s.isNotEmpty()) add(s)
+                    }
+                }
+            }
+            DynamicLabScenario(
+                id = "lab_dyn_${UUID.randomUUID().toString().take(8)}",
+                subject = json.optString("subject").trim().ifBlank { inferSubjectFromPrompt(cleanTopic) },
+                topic = json.optString("topic").trim().ifBlank { cleanTopic.take(64) },
+                question = json.optString("question").trim().ifBlank {
+                    "$cleanTopic konusunda temel varsayım ve sınır koşullarını nasıl doğrulamalıyız?"
+                },
+                solutionSteps = steps.ifEmpty { defaultLabStepsFor(cleanTopic) },
+                rootHint = json.optString("rootHint").trim().ifBlank {
+                    "$cleanTopic incelenirken tanım kümesi ve ön koşullar mutlaka baştan kontrol edilmelidir."
+                },
+                learningOutcome = json.optString("learningOutcome").trim().ifBlank {
+                    "$cleanTopic konusunda kavramsal akıl yürütme adımlarını doğru kurar."
+                },
+                isAiGenerated = true
+            )
+        } catch (e: CancellationException) {
+            if (e is TimeoutCancellationException) {
+                buildLocalLabScenarioFallback(cleanTopic, mode)
+            } else {
+                throw e
+            }
+        } catch (e: Exception) {
+            Log.w(AI_TAG, "Lab scenario generation failed (${e.message}); using local topic fallback.")
+            buildLocalLabScenarioFallback(cleanTopic, mode)
+        }
+    }
+
+    private fun buildLocalLabScenarioFallback(topic: String, mode: LabMode): DynamicLabScenario {
+        val matched = DemoSeedData.demoQuestions.firstOrNull {
+            it.topic.contains(topic, ignoreCase = true) ||
+                it.subject.contains(topic, ignoreCase = true) ||
+                topic.contains(it.subject, ignoreCase = true)
+        }
+        if (matched != null) {
+            return DynamicLabScenario(
+                id = "lab_fb_${matched.id}",
+                subject = matched.subject,
+                topic = topic.take(64),
+                question = matched.question,
+                solutionSteps = matched.solutionSteps,
+                rootHint = matched.rootHint,
+                learningOutcome = matched.learningOutcome,
+                isAiGenerated = false
+            )
+        }
+        val subject = inferSubjectFromPrompt(topic)
+        val promptQuestion = when (mode) {
+            LabMode.IKNA -> "'$topic' konusunda iki farklı değişken aynı anda değişirken yalnızca tek bir etkene bakarak genel kural çıkarılabilir mi? Savunmanı yaz."
+            LabMode.KOPMA -> "'$topic' probleminde verilen koşulları adım adım kurarken hangi geçişte kuralın geçerlilik sınırı değişir?"
+            LabMode.OTOPSI -> "'$topic' ile ilgili bir çözümde yüzeysel formül ezberi hangi gizli varsayımı gözden kaçırmaya yol açar?"
+        }
+        return DynamicLabScenario(
+            id = "lab_fb_${UUID.randomUUID().toString().take(8)}",
+            subject = subject,
+            topic = topic.take(64),
+            question = promptQuestion,
+            solutionSteps = defaultLabStepsFor(topic),
+            rootHint = "'$topic' konusunda ezber formül yerine önce sistemin ön koşullarını ve birim/tanım tutarlılığını kontrol et.",
+            learningOutcome = "'$topic' konusunda kavramsal kırılma noktasını tespit edip doğru temelle onarır.",
+            isAiGenerated = false
+        )
+    }
+
+    private fun defaultLabStepsFor(topic: String): List<String> = listOf(
+        "1. '$topic' problemindeki bilinenler ve geçerlilik sınırları belirlenir.",
+        "2. Temel ilke veya bağıntı yüzeysel kısayol yerine doğrudan tanımından yazılır.",
+        "3. Sınır/uç durumlar ve işaret/birim uyumu kontrol edilir.",
+        "4. Elde edilen sonuç somut bir karşı örnekle sınanır."
+    )
+
+    /**
+     * Converts ANY open-ended user description into a structured, rotatable, interactive 3D Lab specification.
+     */
+    suspend fun generateDynamic3DScene(scenePrompt: String): Dynamic3DSceneSpec {
+        val cleanPrompt = scenePrompt.trim().take(280).ifBlank { "Newton serbest cisim kuvvet diyagramı" }
+        val prompt = buildString {
+            appendLine("Sen 'kökiz 3D Lab' etkileşimli 3 boyutlu sahne mimarısın.")
+            appendLine("Kullanıcının 3 boyutlu görmek istediği sahne/konu: \"$cleanPrompt\"")
+            appendLine("Görevin: Bu konuyu 3 boyutlu koordinat uzayında (x in [-2.2, 2.2], y in [-1.2, 1.8], z in [-1.8, 1.8]) temel 3D cisimler (box, cylinder, sphere, cone), 3D vektör okları, isteğe bağlı akış/rüzgar parçacıkları veya 3D yüzey grafiği ve 1 canlı parametre sürgüsü ile modellemek.")
+            appendLine("Örnek eşleştirmeler:")
+            appendLine("- Rüzgar/hava akışı/aerodinamik/kanat -> archetype='fluid_wind_flow', flowEnabled=true, flowAxis='x', nesne + hız/kaldırma vektörleri.")
+            appendLine("- Tank/depo dolumu/sıvı basıncı/hacim akışı -> archetype='tank_volume', cylinder veya box ile fillLevel 0.6, giriş/çıkış debi vektörleri, flowEnabled=true.")
+            appendLine("- Serbest cisim/kuvvet/eğik düzlem/blok/denge -> archetype='rigid_forces', box cisimler + F, N, G, fs vektörleri.")
+            appendLine("- Türev/fonksiyon/yüzey/dalga -> archetype='surface_plot', uygun surfaceFormulaType ('cubic','paraboloid','wave','saddle').")
+            appendLine("- Koni/küre/silindir/geometri/prizma -> archetype='geometric_solids', ilgili geometrik cisimler ve boyut vektörleri.")
+            appendLine("- Yörünge/gezegen/atom/manyetik alan/sarkaç -> archetype='orbital_field', merkez ve yörünge küreleri + merkezcil/alan vektörleri.")
+            appendLine("Kurallar: Sadece Türkçe etiket ve açıklamalar üret, emoji kullanma, kişisel veri isteme.")
+        }
+
+        return try {
+            val response = withContext(Dispatchers.IO) {
+                withTimeout(PRIMARY_AI_TIMEOUT_MS) {
+                    dynamic3DModel.generateContent(prompt)
+                }
+            }
+            val raw = response.text?.takeIf { it.isNotBlank() }
+                ?: throw IllegalStateException("3D sahne yanıtı boş döndü")
+            val json = JSONObject(raw)
+            val archetype = Scene3DArchetype.fromKey(json.optString("archetype"))
+
+            val objArr = json.optJSONArray("objects")
+            val objects = buildList {
+                if (objArr != null) {
+                    for (i in 0 until objArr.length()) {
+                        val o = objArr.optJSONObject(i) ?: continue
+                        add(
+                            Scene3DPrimitive(
+                                shape = o.optString("shape", "box").lowercase(),
+                                x = o.optDouble("x", 0.0).toFloat().coerceIn(-2.5f, 2.5f),
+                                y = o.optDouble("y", -0.5).toFloat().coerceIn(-1.5f, 2.0f),
+                                z = o.optDouble("z", 0.0).toFloat().coerceIn(-2.0f, 2.0f),
+                                w = o.optDouble("w", 1.0).toFloat().coerceIn(0.25f, 3.0f),
+                                h = o.optDouble("h", 1.0).toFloat().coerceIn(0.25f, 3.0f),
+                                d = o.optDouble("d", 1.0).toFloat().coerceIn(0.25f, 3.0f),
+                                colorRole = o.optString("colorRole", "violet").lowercase(),
+                                label = o.optString("label", "").trim().take(24),
+                                fillLevel = o.optDouble("fillLevel", 0.0).toFloat().coerceIn(0f, 1f)
+                            )
+                        )
+                    }
+                }
+            }
+
+            val vecArr = json.optJSONArray("vectors")
+            val vectors = buildList {
+                if (vecArr != null) {
+                    for (i in 0 until vecArr.length()) {
+                        val v = vecArr.optJSONObject(i) ?: continue
+                        add(
+                            Scene3DVector(
+                                startX = v.optDouble("startX", 0.0).toFloat().coerceIn(-3f, 3f),
+                                startY = v.optDouble("startY", 0.0).toFloat().coerceIn(-2f, 2.5f),
+                                startZ = v.optDouble("startZ", 0.0).toFloat().coerceIn(-2.5f, 2.5f),
+                                dirX = v.optDouble("dirX", 1.0).toFloat(),
+                                dirY = v.optDouble("dirY", 0.0).toFloat(),
+                                dirZ = v.optDouble("dirZ", 0.0).toFloat(),
+                                magnitude = v.optDouble("magnitude", 1.2).toFloat().coerceIn(0.4f, 2.4f),
+                                colorRole = v.optString("colorRole", "amber").lowercase(),
+                                label = v.optString("label", "V").trim().take(18)
+                            )
+                        )
+                    }
+                }
+            }
+
+            val sMin = json.optDouble("sliderMin", 0.0).toFloat()
+            val sMax = json.optDouble("sliderMax", 20.0).toFloat().let { if (it <= sMin) sMin + 10f else it }
+            val sDef = json.optDouble("sliderDefault", ((sMin + sMax) * 0.5f).toDouble()).toFloat().coerceIn(sMin, sMax)
+
+            Dynamic3DSceneSpec(
+                id = "scene3d_${UUID.randomUUID().toString().take(8)}",
+                promptUsed = cleanPrompt,
+                title = json.optString("title").trim().ifBlank { cleanPrompt.take(40) },
+                subtitle = json.optString("subtitle").trim().ifBlank { "Etkileşimli 3B kavramsal model." },
+                principleFormula = json.optString("principleFormula").trim().ifBlank { "Sistem parametrelerini sürgüyle test et." },
+                misconceptionNote = json.optString("misconceptionNote").trim().ifBlank { "Vektör yönlerini ve büyüklüklerini 3B döndürerek doğrula." },
+                archetype = archetype,
+                objects = if (objects.isEmpty() && archetype != Scene3DArchetype.SURFACE_PLOT) {
+                    buildLocalDynamic3DScene(cleanPrompt).objects
+                } else {
+                    objects
+                },
+                vectors = vectors,
+                flowAxis = json.optString("flowAxis", "none").lowercase(),
+                flowEnabled = json.optBoolean("flowEnabled", false),
+                surfaceFormulaType = json.optString("surfaceFormulaType", "cubic").lowercase(),
+                sliderLabel = json.optString("sliderLabel").trim().ifBlank { "Şiddet" }.take(18),
+                sliderUnit = json.optString("sliderUnit").trim().take(8),
+                sliderMin = sMin,
+                sliderMax = sMax,
+                sliderDefault = sDef,
+                isAiGenerated = true
+            )
+        } catch (e: CancellationException) {
+            if (e is TimeoutCancellationException) {
+                buildLocalDynamic3DScene(cleanPrompt)
+            } else {
+                throw e
+            }
+        } catch (e: Exception) {
+            Log.w(AI_TAG, "Dynamic 3D scene generation failed (${e.message}); using domain fallback.")
+            buildLocalDynamic3DScene(cleanPrompt)
+        }
+    }
+
+    fun buildLocalDynamic3DScene(scenePrompt: String): Dynamic3DSceneSpec {
+        val lower = scenePrompt.trim().lowercase()
+        return when {
+            "türev" in lower || "ekstremum" in lower || "parabol" in lower || "dalga" in lower || "yüzey" in lower || "fonksiyon" in lower -> {
+                val formulaType = when {
+                    "dalga" in lower -> "wave"
+                    "parabol" in lower -> "paraboloid"
+                    "eyer" in lower || "saddle" in lower -> "saddle"
+                    else -> "cubic"
+                }
+                Dynamic3DSceneSpec(
+                    id = "fb_3d_surface",
+                    promptUsed = scenePrompt,
+                    title = if (formulaType == "wave") "3D Dalga Yüzeyi ve Eğim" else "Türev 3D Yüzeyi ve Ekstremum",
+                    subtitle = "f(x) = x³ - 3x² - 9x + 5  |  [-2, 4] aralığı",
+                    principleFormula = "f'(x) = 3x² - 6x - 9  |  Yerel Maks f(-1)=10, Mutlak Maks f(4)=17",
+                    misconceptionNote = "Sadece f'(x)=0 noktalarına bakmak uç nokta f(4)=17 değerini kaçırmaya yol açar.",
+                    archetype = Scene3DArchetype.SURFACE_PLOT,
+                    objects = emptyList(),
+                    vectors = emptyList(),
+                    flowAxis = "none",
+                    flowEnabled = false,
+                    surfaceFormulaType = formulaType,
+                    sliderLabel = "Teğet x",
+                    sliderUnit = "",
+                    sliderMin = -2f,
+                    sliderMax = 4f,
+                    sliderDefault = 1.2f,
+                    isAiGenerated = false
+                )
+            }
+
+            "rüzgar" in lower || "hava" in lower || "akış" in lower || "kanat" in lower || "bernoulli" in lower || "aerodinamik" in lower -> {
+                Dynamic3DSceneSpec(
+                    id = "fb_3d_wind",
+                    promptUsed = scenePrompt,
+                    title = "3D Rüzgar ve Kanat Akışı",
+                    subtitle = "Hava akışının kanat/engel etrafındaki hız ve basınç farkı",
+                    principleFormula = "Bernoulli: P + ½ρv² = sabit  (Üst akış hızlı -> basınç düşük)",
+                    misconceptionNote = "Kaldırma kuvveti yalnızca alt yüzey çarpmasından değil üst-alt basınç farkından doğar.",
+                    archetype = Scene3DArchetype.FLUID_WIND_FLOW,
+                    objects = listOf(
+                        Scene3DPrimitive("box", 0f, -0.15f, 0f, 1.9f, 0.34f, 1.6f, "cyan", "Kanat Profili", 0f),
+                        Scene3DPrimitive("cylinder", -0.2f, 0.05f, 0f, 0.45f, 0.36f, 1.6f, "violet", "Hücum Kenarı", 0f)
+                    ),
+                    vectors = listOf(
+                        Scene3DVector(-2.2f, 0.35f, 0f, 1f, 0f, 0f, 1.5f, "cyan", "v_akış"),
+                        Scene3DVector(0f, 0.1f, 0f, 0f, 1f, 0f, 1.4f, "success", "F_kaldırma"),
+                        Scene3DVector(0f, -0.2f, 0f, 0f, -1f, 0f, 0.8f, "amber", "G_ağırlık")
+                    ),
+                    flowAxis = "x",
+                    flowEnabled = true,
+                    sliderLabel = "Rüzgar v",
+                    sliderUnit = "m/s",
+                    sliderMin = 2f,
+                    sliderMax = 30f,
+                    sliderDefault = 14f,
+                    isAiGenerated = false
+                )
+            }
+
+            "dolum" in lower || "depo" in lower || "tank" in lower || "hacim" in lower || "sıvı" in lower || "basınç" in lower || "su" in lower -> {
+                Dynamic3DSceneSpec(
+                    id = "fb_3d_tank",
+                    promptUsed = scenePrompt,
+                    title = "3D Tank Dolum ve Sıvı Dinamiği",
+                    subtitle = "Silindirik tankta dolum oranına bağlı hidrostatik basınç artışı",
+                    principleFormula = "V = πr²h  •  Hidrostatik Basınç P = h · d · g",
+                    misconceptionNote = "Taban basıncı kabın toplam hacmine değil yalnızca sıvı yüksekliği h'ye bağlıdır.",
+                    archetype = Scene3DArchetype.TANK_VOLUME,
+                    objects = listOf(
+                        Scene3DPrimitive("cylinder", 0f, -0.45f, 0f, 1.8f, 2.2f, 1.8f, "cyan", "Silindir Tank", 0.62f),
+                        Scene3DPrimitive("box", -1.45f, 1.1f, 0f, 0.9f, 0.25f, 0.28f, "violet", "Giriş Borusu", 0f)
+                    ),
+                    vectors = listOf(
+                        Scene3DVector(-1.55f, 1.15f, 0f, 1f, 0f, 0f, 1.1f, "cyan", "Q_giriş"),
+                        Scene3DVector(0f, -0.9f, 0.95f, 0f, 0f, 1f, 1.15f, "amber", "P_taban")
+                    ),
+                    flowAxis = "y",
+                    flowEnabled = true,
+                    sliderLabel = "Doluluk",
+                    sliderUnit = "%",
+                    sliderMin = 10f,
+                    sliderMax = 100f,
+                    sliderDefault = 62f,
+                    isAiGenerated = false
+                )
+            }
+
+            "yörünge" in lower || "gezegen" in lower || "çekim" in lower || "atom" in lower || "elektrik" in lower || "manyetik" in lower || "sarkaç" in lower -> {
+                Dynamic3DSceneSpec(
+                    id = "fb_3d_orbital",
+                    promptUsed = scenePrompt,
+                    title = "3D Merkezcil Alan ve Yörünge",
+                    subtitle = "Merkez kütle etrafında dönen cisim ve dik hız-kuvvet vektörleri",
+                    principleFormula = "F_merkezcil = m·v² / r  (Hız teğetsel, net kuvvet merkeze dönük)",
+                    misconceptionNote = "Dönme hareketinde dışa savuran gerçek bir merkezkaç kuvveti yoktur; net kuvvet merkeze yöneliktir.",
+                    archetype = Scene3DArchetype.ORBITAL_FIELD,
+                    objects = listOf(
+                        Scene3DPrimitive("sphere", 0f, 0.1f, 0f, 1.1f, 1.1f, 1.1f, "amber", "Merkez Odak", 0f),
+                        Scene3DPrimitive("sphere", 1.75f, 0.1f, 0f, 0.55f, 0.55f, 0.55f, "cyan", "Uydu Kütle", 0f)
+                    ),
+                    vectors = listOf(
+                        Scene3DVector(1.75f, 0.1f, 0f, -1f, 0f, 0f, 1.2f, "danger", "F_merkezcil"),
+                        Scene3DVector(1.75f, 0.1f, 0f, 0f, 0f, 1f, 1.3f, "success", "v_teğetsel")
+                    ),
+                    flowAxis = "radial",
+                    flowEnabled = true,
+                    sliderLabel = "Yörünge Hızı",
+                    sliderUnit = "km/s",
+                    sliderMin = 2f,
+                    sliderMax = 20f,
+                    sliderDefault = 10f,
+                    isAiGenerated = false
+                )
+            }
+
+            "koni" in lower || "küre" in lower || "silindir" in lower || "prizma" in lower || "geometri" in lower || "piramit" in lower -> {
+                Dynamic3DSceneSpec(
+                    id = "fb_3d_geo",
+                    promptUsed = scenePrompt,
+                    title = "3D Katı Cisimler ve Hacim Oranı",
+                    subtitle = "Eşit taban ve yükseklikteki silindir, koni ve küre hacim kıyaslaması",
+                    principleFormula = "V_silindir = πr²h  •  V_koni = (1/3)πr²h  •  V_küre = (4/3)πr³",
+                    misconceptionNote = "Aynı taban ve yükseklikteki koni, silindirin yarısı değil üçte biridir.",
+                    archetype = Scene3DArchetype.GEOMETRIC_SOLIDS,
+                    objects = listOf(
+                        Scene3DPrimitive("cylinder", -1.55f, -0.6f, 0f, 1.0f, 1.6f, 1.0f, "violet", "Silindir", 0f),
+                        Scene3DPrimitive("cone", 0f, -0.6f, 0f, 1.0f, 1.6f, 1.0f, "amber", "Koni (1/3)", 0f),
+                        Scene3DPrimitive("sphere", 1.55f, 0.2f, 0f, 1.05f, 1.05f, 1.05f, "cyan", "Küre", 0f)
+                    ),
+                    vectors = listOf(
+                        Scene3DVector(0f, -0.6f, 0.65f, 0f, 1f, 0f, 1.45f, "cyan", "h_yükseklik"),
+                        Scene3DVector(-1.55f, 1.05f, 0f, 1f, 0f, 0f, 0.65f, "amber", "r_yarıçap")
+                    ),
+                    flowAxis = "none",
+                    flowEnabled = false,
+                    sliderLabel = "Ölçek r",
+                    sliderUnit = "br",
+                    sliderMin = 1f,
+                    sliderMax = 5f,
+                    sliderDefault = 2.5f,
+                    isAiGenerated = false
+                )
+            }
+
+            else -> {
+                Dynamic3DSceneSpec(
+                    id = "fb_3d_newton",
+                    promptUsed = scenePrompt,
+                    title = if (scenePrompt.length > 36) "3D Serbest Cisim ve Kuvvetler" else scenePrompt,
+                    subtitle = "m₁ = 2 kg ve m₂ = 4 kg temas blokları  |  Sürtünmesiz yatay düzlem",
+                    principleFormula = "F_net = (m₁ + m₂)·a  •  İç Temas T = m₂·a = (2/3)F",
+                    misconceptionNote = "Uygulanan F kuvvetinin tamamı ikinci bloğa aktarılmaz; kütle oranıyla paylaşılır.",
+                    archetype = Scene3DArchetype.RIGID_FORCES,
+                    objects = listOf(
+                        Scene3DPrimitive("box", -0.75f, -1.0f, 0f, 1.0f, 1.0f, 1.1f, "violet", "m1 = 2 kg", 0f),
+                        Scene3DPrimitive("box", 0.55f, -0.82f, 0f, 1.55f, 1.35f, 1.35f, "cyan", "m2 = 4 kg", 0f)
+                    ),
+                    vectors = listOf(
+                        Scene3DVector(-2.35f, -0.95f, 0f, 1f, 0f, 0f, 1.1f, "amber", "F_itme"),
+                        Scene3DVector(-0.22f, -0.65f, 0.78f, 1f, 0f, 0f, 0.8f, "success", "T_12"),
+                        Scene3DVector(-0.22f, -1.05f, 0.78f, -1f, 0f, 0f, 0.8f, "danger", "T_21"),
+                        Scene3DVector(0.55f, -0.1f, 0f, 0f, 1f, 0f, 0.9f, "cyan", "N_tepki"),
+                        Scene3DVector(0.55f, -1.45f, 0f, 0f, -1f, 0f, 0.9f, "violet", "G_ağırlık")
+                    ),
+                    flowAxis = "none",
+                    flowEnabled = false,
+                    sliderLabel = "Kuvvet F",
+                    sliderUnit = "N",
+                    sliderMin = 0f,
+                    sliderMax = 36f,
+                    sliderDefault = 18f,
+                    isAiGenerated = false
+                )
+            }
+        }
+    }
+
+    /**
+     * Generates continuous Akış batches (count = 5) or a 10-question Hızlı Tarama Denemesi test.
+     * Privacy invariant: NEVER sends student name, surname, email, or school.
+     */
+    suspend fun generateAkisQuestionBatch(
+        topicOrSubject: String,
+        educationLevel: EducationLevel,
+        count: Int,
+        batchIndex: Int,
+        recentStems: List<String>
+    ): Pair<List<QuestionCard>, Boolean> {
+        val cleanScope = topicOrSubject.trim().take(220).ifBlank { "Matematik ve Fizik Karışık" }
+        val targetCount = count.coerceIn(4, 10)
+        val avoidList = recentStems.takeLast(8).joinToString(" | ") { it.take(65) }
+
+        val prompt = buildString {
+            appendLine("Sen 'kökiz' kavram yanılgısı teşhis soru yazarısın.")
+            appendLine("Görevin: Aşağıdaki konu/kapsam için tam olarak $targetCount adet benzersiz, 4 şıklı kavram sorusu üretmek.")
+            appendLine("Eğitim kademesi: ${educationLevel.displayLabel}")
+            appendLine("Konu / Kapsam: \"$cleanScope\"")
+            appendLine("Tur: ${batchIndex + 1}")
+            appendLine("Kurallar:")
+            appendLine("- Tamamen Türkçe yaz (sadece İngilizce konusunda İngilizce örnek olabilir).")
+            appendLine("- Emoji kesinlikle kullanma.")
+            appendLine("- Kişisel ad, soyad, okul veya kimlik bilgisi ekleme.")
+            appendLine("- Her soruda tam 4 kısa seçenek ve 0..3 arası doğru cevap indeksi (answer) ver.")
+            appendLine("- Çeldiriciler gerçek kavram yanılgılarını ölçecek şekilde tasarlanmalı.")
+            if (avoidList.isNotEmpty()) {
+                appendLine("Şu soruları tekrar etme: $avoidList")
+            }
+        }
+
+        return try {
+            val response = withContext(Dispatchers.IO) {
+                withTimeout(if (targetCount >= 8) 38_000L else PRIMARY_AI_TIMEOUT_MS) {
+                    akisBatchModel.generateContent(prompt)
+                }
+            }
+            val raw = response.text?.takeIf { it.isNotBlank() }
+                ?: throw IllegalStateException("Soru paketi boş döndü.")
+            val json = JSONObject(raw)
+            val arr = json.optJSONArray("questions")
+            val existingLower = recentStems.map { it.trim().lowercase() }.toSet()
+
+            val parsed = buildList {
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.optJSONObject(i) ?: continue
+                        val qText = obj.optString("question").trim()
+                        if (qText.isBlank() || qText.lowercase() in existingLower) continue
+                        val optsArr = obj.optJSONArray("options") ?: continue
+                        val opts = buildList {
+                            for (j in 0 until optsArr.length()) {
+                                val opt = optsArr.optString(j).trim()
+                                if (opt.isNotEmpty()) add(opt)
+                            }
+                        }.take(4)
+                        if (opts.size < 4) continue
+                        val ansIdx = obj.optInt("answer", 0).coerceIn(0, 3)
+                        val subject = obj.optString("subject").trim().ifBlank { inferSubjectFromPrompt(cleanScope) }
+                        val topic = obj.optString("topic").trim().ifBlank { cleanScope.take(48) }
+                        val wrongName = obj.optString("wrongMisconceptionName").trim()
+                            .ifBlank { "$topic Kavram Yanılgısı" }
+                        val wrongExp = obj.optString("wrongBriefExplanation").trim()
+                            .ifBlank { "Seçilen şık, temel tanım ve sınır koşullarından sapma gösteriyor." }
+
+                        val diagMap = (0..3).filter { it != ansIdx }.associateWith { idx ->
+                            OptionDiagnostic(
+                                optionIndex = idx,
+                                misconceptionName = wrongName,
+                                briefExplanation = wrongExp
+                            )
+                        }
+
+                        add(
+                            QuestionCard(
+                                id = "akis_ai_${batchIndex}_${i}_${UUID.randomUUID().toString().take(6)}",
+                                topic = topic,
+                                subject = subject,
+                                difficulty = obj.optString("difficulty").trim().ifBlank { "Gemini Teşhis" },
+                                question = qText,
+                                options = opts,
+                                answer = ansIdx,
+                                rootHint = obj.optString("rootHint").trim()
+                                    .ifBlank { "Sorunun ön koşullarını ve temel tanımını yeniden doğrula." },
+                                learningOutcome = obj.optString("learningOutcome").trim()
+                                    .ifBlank { "$topic konusunda doğru kavramsal kararı uygular." },
+                                optionDiagnostics = diagMap,
+                                solutionSteps = listOf(
+                                    "1. Konunun temel tanımını ve verilen koşulları kontrol et.",
+                                    "2. Çeldiricilerdeki yüzeysel kestirmeleri ele.",
+                                    "3. Doğru kavramsal sonuca ulaş."
+                                )
+                            )
+                        )
+                    }
+                }
+            }
+
+            if (parsed.size >= targetCount) {
+                parsed.take(targetCount) to false
+            } else if (parsed.isNotEmpty()) {
+                val pad = buildLocalAkisFallbackQuestions(
+                    scope = cleanScope,
+                    count = targetCount - parsed.size,
+                    batchIndex = batchIndex + 10,
+                    existingLower = existingLower + parsed.map { it.question.lowercase() }
+                )
+                (parsed + pad) to false
+            } else {
+                buildLocalAkisFallbackQuestions(cleanScope, targetCount, batchIndex, existingLower) to true
+            }
+        } catch (e: CancellationException) {
+            if (e is TimeoutCancellationException) {
+                Log.w(AI_TAG, "Akis batch timed out; using local fallback questions.")
+                buildLocalAkisFallbackQuestions(
+                    cleanScope,
+                    targetCount,
+                    batchIndex,
+                    recentStems.map { it.trim().lowercase() }.toSet()
+                ) to true
+            } else {
+                throw e
+            }
+        } catch (e: Exception) {
+            Log.w(AI_TAG, "Akis batch generation failed (${e.message}); using local fallback questions.")
+            buildLocalAkisFallbackQuestions(
+                cleanScope,
+                targetCount,
+                batchIndex,
+                recentStems.map { it.trim().lowercase() }.toSet()
+            ) to true
+        }
+    }
+
+    fun buildLocalAkisFallbackQuestions(
+        scope: String,
+        count: Int,
+        batchIndex: Int,
+        existingLower: Set<String> = emptySet()
+    ): List<QuestionCard> {
+        val lower = scope.lowercase()
+        val matchedSeeds = DemoSeedData.demoQuestions.filter {
+            lower in it.topic.lowercase() ||
+                lower in it.subject.lowercase() ||
+                it.subject.lowercase() in lower ||
+                ("türev" in lower && "türev" in it.topic.lowercase()) ||
+                ("newton" in lower && "newton" in it.topic.lowercase()) ||
+                ("kuvvet" in lower && "newton" in it.topic.lowercase())
+        }
+        val pool = (matchedSeeds + DemoSeedData.demoQuestions).distinctBy { it.id }
+        val sinaptikConverted = buildLocalSinaptikFallbackBatch(
+            educationLevel = EducationLevel.LISE,
+            department = "",
+            selectedAreas = listOf(inferSubjectFromPrompt(scope), "Matematik", "Fizik"),
+            batchIndex = batchIndex,
+            existingStems = existingLower
+        ).mapIndexed { idx, sq ->
+            val opts4 = (sq.options + "Yukarıdakilerin hiçbiri geçerli değildir").take(4)
+            QuestionCard(
+                id = "akis_fb_sin_${batchIndex}_${idx}_${UUID.randomUUID().toString().take(6)}",
+                topic = if (scope.isNotBlank()) scope.take(44) else sq.area,
+                subject = sq.area,
+                difficulty = "Kazanım Kontrolü",
+                question = sq.question,
+                options = opts4,
+                answer = sq.correctIndex.coerceIn(0, 3),
+                rootHint = sq.rootHint,
+                learningOutcome = sq.learningOutcome,
+                optionDiagnostics = (0..3).filter { it != sq.correctIndex }.associateWith { optIdx ->
+                    OptionDiagnostic(
+                        optionIndex = optIdx,
+                        misconceptionName = sq.misconceptionName,
+                        briefExplanation = sq.rootHint
+                    )
+                },
+                solutionSteps = listOf(
+                    "1. Temel tanımı kontrol et.",
+                    "2. Kök ipucunu uygula: ${sq.rootHint}"
+                )
+            )
+        }
+
+        val combined = (pool + sinaptikConverted)
+        return List(count) { i ->
+            val base = combined[(batchIndex * count + i) % combined.size]
+            val uniqueQ = if (base.question.trim().lowercase() in existingLower && i > 0) {
+                "${base.question} [Alıştırma ${batchIndex + 1}.${i + 1}]"
+            } else {
+                base.question
+            }
+            base.copy(
+                id = "akis_fb_${batchIndex}_${i}_${UUID.randomUUID().toString().take(6)}",
+                question = uniqueQ
+            )
+        }
+    }
+
+    private fun inferSubjectFromPrompt(prompt: String): String {
+        val lower = prompt.lowercase()
+        return when {
+            "türev" in lower || "integral" in lower || "limit" in lower || "logaritma" in lower || "mat" in lower || "geometri" in lower || "koni" in lower -> "Matematik"
+            "newton" in lower || "kuvvet" in lower || "fizik" in lower || "rüzgar" in lower || "basınç" in lower || "elektrik" in lower || "optik" in lower -> "Fizik"
+            "kimya" in lower || "mol" in lower || "asit" in lower || "denge" in lower -> "Kimya"
+            "biyoloji" in lower || "hücre" in lower || "kalıtım" in lower -> "Biyoloji"
+            "ingilizce" in lower || "english" in lower || "tense" in lower -> "İngilizce"
+            "tarih" in lower || "coğrafya" in lower -> "Sosyal Bilimler"
+            "türkçe" in lower || "paragraf" in lower || "edebiyat" in lower -> "Türkçe / Edebiyat"
+            else -> "Genel"
         }
     }
 }

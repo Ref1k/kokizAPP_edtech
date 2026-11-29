@@ -654,7 +654,7 @@ fun GuestTrialLimitSheet(
                 border = BorderStroke(1.dp, colors.surfaceOutlineSubtle)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    SecurityStandardBullet("Akış, kökiz Lab, Sinaptik, 3D Sahne ve Sohbet sınırsız açılır")
+                    SecurityStandardBullet("Akış, kökiz Lab, Sinaptik, 3D Lab ve Sohbet sınırsız açılır")
                     SecurityStandardBullet("Eksiklerim haritan ve ilerlemen hesabında güvenle saklanır")
                     SecurityStandardBullet("Yapay zekâ analizlerinde adın ve soyadın kesinlikle paylaşılmaz")
                 }

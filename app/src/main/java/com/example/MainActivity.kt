@@ -388,26 +388,35 @@ private fun KokizAppRoot(
 
                                 KokizDestination.AKIS -> AkisScreen(
                                     state = state,
-                                    onConfirmStudyIntent = { mode, subject, topic ->
-                                        viewModel.confirmStudyIntent(mode, subject, topic)
+                                    onSelectSubMode = { viewModel.selectAkisSubMode(it) },
+                                    onContinuousTopicChanged = { viewModel.updateContinuousTopicPrompt(it) },
+                                    onStartContinuous = { viewModel.startContinuousAkis(it) },
+                                    onSelectContinuousOption = { viewModel.selectContinuousOption(it) },
+                                    onContinuousReasoningChanged = { viewModel.updateContinuousReasoning(it) },
+                                    onSubmitContinuousAnswer = { viewModel.submitContinuousAnswer() },
+                                    onRequestContinuousAiDiagnosis = { viewModel.requestContinuousAiDiagnosis() },
+                                    onNextContinuousQuestion = { viewModel.nextContinuousQuestion() },
+                                    onFinishContinuous = { viewModel.finishContinuousAkis() },
+                                    onResetContinuous = { viewModel.resetContinuousAkis() },
+                                    onQuickScanScopeChanged = { viewModel.updateQuickScanScope(it) },
+                                    onStartQuickScan = { viewModel.startQuickScan(it) },
+                                    onSelectQuickScanOption = { viewModel.selectQuickScanOption(it) },
+                                    onNextQuickScanOrFinish = { viewModel.nextQuickScanQuestionOrFinish() },
+                                    onResetQuickScan = { viewModel.resetQuickScan() },
+                                    onOpenQuestionInLab = { question ->
+                                        viewModel.openQuestionInLab(question)
                                     },
-                                    onResetStudyIntent = { viewModel.resetStudyIntent() },
-                                    onSelectTopic = { viewModel.selectFlowTopic(it) },
-                                    onSelectOption = { viewModel.selectFlowOption(it) },
-                                    onReasoningChanged = { viewModel.updateFlowReasoning(it) },
-                                    onSubmitAnswer = { viewModel.submitFlowAnswer() },
-                                    onRequestAiDiagnosis = { viewModel.requestFlowAiDiagnosis() },
-                                    onNextQuestion = { viewModel.nextFlowQuestion() },
-                                    onOpenInLab = { qId ->
-                                        viewModel.selectLabQuestion(qId)
-                                        viewModel.navigateTo(KokizDestination.LAB)
-                                    },
+                                    onGoToEksiklerim = { viewModel.navigateTo(KokizDestination.EKSIKLERIM) },
+                                    onShowMessage = { msg -> viewModel.showBanner(msg) },
                                     onOpenSignUp = { openAuth(AuthSheetTab.REGISTER) }
                                 )
 
                                 KokizDestination.LAB -> KokizLabScreen(
                                     state = state,
                                     onSelectMode = { viewModel.selectLabMode(it) },
+                                    onTopicPromptChanged = { viewModel.updateLabTopicPrompt(it) },
+                                    onGenerateScenario = { viewModel.generateCustomLabScenario(it) },
+                                    onClearScenario = { viewModel.clearCustomLabScenario() },
                                     onSelectQuestion = { viewModel.selectLabQuestion(it) },
                                     onSelectRuptureStep = { viewModel.selectRuptureStep(it) },
                                     onInputChanged = { viewModel.updateLabInput(it) },
@@ -417,7 +426,9 @@ private fun KokizAppRoot(
                                 )
 
                                 KokizDestination.SAHNE_3D -> Scene3DScreen(
-                                    onTrySwitchScene = { viewModel.trySwitch3DScene() }
+                                    state = state,
+                                    onPromptChanged = { viewModel.updateScene3DPrompt(it) },
+                                    onGenerateScene = { viewModel.generateDynamic3DScene(it) }
                                 )
 
                                 KokizDestination.SOHBET -> KokizChatScreen(
@@ -451,6 +462,7 @@ private fun KokizAppRoot(
                                         viewModel.startSinaptikRun(level, dept, areas)
                                     },
                                     onSubmitAnswer = { idx -> viewModel.submitSinaptikAnswer(idx) },
+                                    onTimeoutQuestion = { viewModel.timeoutSinaptikQuestion() },
                                     onNextQuestion = { viewModel.advanceSinaptikQuestion() },
                                     onSetPaused = { paused -> viewModel.setSinaptikPaused(paused) },
                                     onExitToSetup = { viewModel.exitSinaptikToSetup() },
