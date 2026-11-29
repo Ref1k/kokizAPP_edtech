@@ -15,12 +15,15 @@
 .cxx
 local.properties
 .env
+.env.local
+.env.*.local
 web/.env
 web/.env.local
+node_modules/
+dist/
 web/dist/
 web/node_modules/
 .build-outputs/
 *.apk
 debug.keystore
 *-debug.log
-

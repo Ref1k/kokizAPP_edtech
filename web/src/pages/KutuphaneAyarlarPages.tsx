@@ -5,6 +5,7 @@ import {
   BookmarkCheck,
   ChevronDown,
   ChevronUp,
+  ExternalLink,
   Eye,
   EyeOff,
   KeyRound,
@@ -32,7 +33,7 @@ import {
   KokizThemeMode,
   THEME_LABELS
 } from '../types/kokiz';
-import { AccentTag } from '../components/KokizChrome';
+import { AccentTag, KOKIZ_PROJECT_LINKS } from '../components/KokizChrome';
 import { KokizSwitch, LegalSecurityCenterCard } from '../components/LegalSecurity';
 
 export const KutuphanePage: React.FC = () => {
@@ -278,6 +279,34 @@ export const YardimKvkkPage: React.FC = () => {
           <li>Misafir deneme modunda her araç 1 kez üyelik gerektirmeden test edilebilir.</li>
           <li>KVKK onayını istediğin anda tek dokunuşla kapatabilirsin.</li>
         </ul>
+      </div>
+
+      <div className="kokiz-card" style={{ padding: 18 }}>
+        <div className="kokiz-eyebrow" style={{ color: 'var(--cyan-bright)' }}>
+          Hakkında ve Erişim
+        </div>
+        <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink-primary)', marginTop: 4 }}>
+          Proje Bağlantıları
+        </h3>
+        <p style={{ fontSize: 12.5, color: 'var(--ink-secondary)', marginTop: 4 }}>
+          kökiz web sürümüne ve Google AI Studio proje ortamına aşağıdaki bağlantılardan doğrudan ulaşabilirsin.
+        </p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
+          {KOKIZ_PROJECT_LINKS.map((link) => (
+            <a
+              key={link.id}
+              href={link.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="kokiz-ext-link"
+              style={{ padding: '8px 14px', minHeight: 44 }}
+              data-testid={`about_link_${link.id}`}
+            >
+              <span>{link.label}</span>
+              <ExternalLink size={14} style={{ color: 'var(--cyan-bright)', flexShrink: 0 }} />
+            </a>
+          ))}
+        </div>
       </div>
     </div>
   );

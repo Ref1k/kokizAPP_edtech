@@ -6,6 +6,7 @@ import {
   BookOpen,
   Box,
   Check,
+  ExternalLink,
   Eye,
   EyeOff,
   FlaskConical,
@@ -1104,3 +1105,48 @@ export const KokizAuthSheet: React.FC<{
     </div>
   );
 };
+
+export const KOKIZ_PROJECT_LINKS = [
+  {
+    id: 'live_web',
+    label: 'Canlı Web',
+    subtitle: 'Vercel Canlı Sürüm',
+    href: 'https://kokiz-app-edtech-jjtf4jpwu-refik-the-ng-ineer.vercel.app/'
+  },
+  {
+    id: 'ai_studio',
+    label: 'AI Studio',
+    subtitle: 'Google AI Studio Projesi',
+    href: 'https://ai.studio/apps/3bbdb1bc-c6c9-41e5-9aa3-32ac1a782777?fullscreenApplet=true'
+  }
+] as const;
+
+export const KokizProjectLinksFooter: React.FC = () => (
+  <footer className="kokiz-footer" aria-label="Proje Bağlantıları">
+    <div className="kokiz-footer-inner">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+        <span className="font-headline" style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-primary)' }}>
+          kökiz
+        </span>
+        <span className="font-mono" style={{ fontSize: 11, color: 'var(--ink-tertiary)' }}>
+          PROJE BAĞLANTILARI
+        </span>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        {KOKIZ_PROJECT_LINKS.map((link) => (
+          <a
+            key={link.id}
+            href={link.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="kokiz-ext-link"
+            data-testid={`footer_link_${link.id}`}
+          >
+            <span>{link.label}</span>
+            <ExternalLink size={13} style={{ color: 'var(--ink-tertiary)', flexShrink: 0 }} />
+          </a>
+        ))}
+      </div>
+    </div>
+  </footer>
+);

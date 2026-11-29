@@ -13,6 +13,16 @@
 
 </div>
 
+## Canlı Erişim ve Proje Bağlantıları
+
+### [Canlı Web Uygulaması (Vercel)](https://kokiz-app-edtech-jjtf4jpwu-refik-the-ng-ineer.vercel.app/)
+
+[https://kokiz-app-edtech-jjtf4jpwu-refik-the-ng-ineer.vercel.app/](https://kokiz-app-edtech-jjtf4jpwu-refik-the-ng-ineer.vercel.app/)
+
+### [Google AI Studio Projesi](https://ai.studio/apps/3bbdb1bc-c6c9-41e5-9aa3-32ac1a782777?fullscreenApplet=true)
+
+[https://ai.studio/apps/3bbdb1bc-c6c9-41e5-9aa3-32ac1a782777?fullscreenApplet=true](https://ai.studio/apps/3bbdb1bc-c6c9-41e5-9aa3-32ac1a782777?fullscreenApplet=true)
+
 ---
 
 ## Temel Felsefe: Ezber Yerine Kök Onarım

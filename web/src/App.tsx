@@ -5,6 +5,7 @@ import {
   KokizAuthSheet,
   KokizBackdrop,
   KokizDrawerSheet,
+  KokizProjectLinksFooter,
   KokizTopBar
 } from './components/KokizChrome';
 import { KokizLaunchWelcomeScreen } from './components/LaunchWelcome';
@@ -234,6 +235,8 @@ const KokizAppShell: React.FC = () => {
           </div>
         </main>
       </div>
+
+      {destination !== 'sahne_3d' && <KokizProjectLinksFooter />}
 
       {renderGlobalModals()}
     </KokizBackdrop>
