@@ -27,6 +27,7 @@ import {
   universityAreasFor
 } from '../data/seedData';
 import { EDUCATION_LEVEL_LABELS, EducationLevel, SynapseNode } from '../types/kokiz';
+import vortexArt from '../assets/kokiz_vortex_art.jpg';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -115,43 +116,45 @@ export const SinaptikPage: React.FC = () => {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }} data-testid="sinaptik_setup_root">
         <section
-          className="kokiz-card"
-          style={{ borderColor: 'color-mix(in srgb, var(--violet) 40%, transparent)' }}
+          className="kokiz-art-banner"
+          style={{
+            padding: 20,
+            borderColor: 'color-mix(in srgb, var(--violet) 40%, transparent)'
+          }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <div style={{ flex: 1 }}>
-              <AccentTag
-                text="SİNAPTİK BEYİN AĞI • SONSUZ MOD"
-                accentColor="var(--cyan-bright)"
-                containerColor="var(--cyan-container)"
-              />
-              <h1
-                className="font-headline"
-                style={{ fontSize: 24, fontWeight: 700, color: 'var(--ink-primary)', marginTop: 10 }}
-              >
-                Sinaptik
-              </h1>
-              <p style={{ fontSize: 13.5, lineHeight: '20px', color: 'var(--ink-secondary)', marginTop: 4 }}>
-                Her doğru cevap beynine yeni bir sinir bağlantısı ekler. 3 canla başla, her 5 soruda +1 can kazan;
-                yanlışlar Eksiklerim'e kaydedilir.
-              </p>
+          <img
+            src={vortexArt}
+            alt=""
+            aria-hidden="true"
+            className="kokiz-art-banner-img"
+            style={{ opacity: 0.45 }}
+          />
+          <div
+            className="kokiz-art-banner-scrim"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(8,8,14,0.58) 0%, rgba(10,10,16,0.88) 70%, rgba(10,10,16,0.95) 100%)'
+            }}
+          />
+          <div className="kokiz-art-banner-body">
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+              <div style={{ flex: 1 }}>
+                <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 600, color: '#7DD3FC' }}>
+                  Sinaptik Beyin Ağı • Sonsuz Mod
+                </div>
+                <h1
+                  className="font-headline"
+                  style={{ fontSize: 24, fontWeight: 700, color: '#F8FAFC', marginTop: 4 }}
+                >
+                  Sinaptik
+                </h1>
+                <p style={{ fontSize: 13.5, lineHeight: '20px', color: '#D4D6E4', marginTop: 4 }}>
+                  Her doğru cevap beynine yeni bir sinir bağlantısı ekler. 3 canla başla, her 5 soruda +1 can kazan;
+                  yanlışlar Eksiklerim&apos;e kaydedilir.
+                </p>
+              </div>
+              <Brain size={28} style={{ color: '#C4B5FD', flexShrink: 0, marginTop: 4 }} />
             </div>
-            <div
-              style={{
-                width: 60,
-                height: 60,
-                borderRadius: 18,
-                background: 'var(--violet-container)',
-                color: 'var(--violet-bright)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0
-              }}
-            >
-              <Brain size={32} />
-            </div>
-          </div>
 
           <div className="kokiz-segmented" style={{ marginTop: 14 }}>
             <button
@@ -172,6 +175,7 @@ export const SinaptikPage: React.FC = () => {
               <Trophy size={17} />
               <span>Sıralama (Ranking)</span>
             </button>
+          </div>
           </div>
         </section>
 

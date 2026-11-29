@@ -327,7 +327,11 @@ private fun KokizAppRoot(
                     ) {
                         AnimatedContent(
                             targetState = state.currentDestination,
-                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                            transitionSpec = {
+                                (fadeIn(animationSpec = tween(260, easing = FastOutSlowInEasing)) +
+                                    slideInVertically(animationSpec = tween(260, easing = FastOutSlowInEasing)) { it / 28 }) togetherWith
+                                    fadeOut(animationSpec = tween(180, easing = FastOutSlowInEasing))
+                            },
                             label = "kokiz_screen_transition"
                         ) { destination ->
                             when (destination) {

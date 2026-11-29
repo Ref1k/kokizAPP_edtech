@@ -693,7 +693,7 @@ export const ProfilPage: React.FC = () => {
           <div className="kokiz-grid-2">
             <button
               type="button"
-              onClick={generateAiProgram}
+              onClick={() => void generateAiProgram()}
               className="kokiz-btn kokiz-btn-cyan"
             >
               <Sparkles size={17} />

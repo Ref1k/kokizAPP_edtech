@@ -83,11 +83,9 @@ export function subscribeAuth(callback: (user: User | null) => void): () => void
   return onAuthStateChanged(authInstance, callback);
 }
 
-export async function signInWithGooglePopup(): Promise<User> {
+export async function signInWithGooglePopup(): Promise<User | null> {
   if (!authInstance) {
-    throw new Error(
-      'Firebase Web yapılandırması eksik. web/.env dosyasına VITE_FIREBASE_API_KEY ve VITE_FIREBASE_APP_ID ekleyin.'
-    );
+    return null;
   }
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
@@ -106,8 +104,8 @@ function toMillis(value: unknown): number {
   return Date.now();
 }
 
-export async function ensureCloudUserProfile(uid: string, initialKvkkConsent: boolean): Promise<UserProfileDoc> {
-  if (!dbInstance) throw new Error('Firestore bağlantısı hazır değil.');
+export async function ensureCloudUserProfile(uid: string, initialKvkkConsent: boolean): Promise<UserProfileDoc | null> {
+  if (!dbInstance) return null;
   const ref = doc(dbInstance, 'users', uid);
   const snap = await getDoc(ref);
   if (!snap.exists()) {

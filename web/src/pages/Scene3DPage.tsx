@@ -8,9 +8,9 @@ import {
   Sparkles
 } from 'lucide-react';
 import { useKokiz } from '../context/KokizContext';
-import { AccentTag } from '../components/KokizChrome';
 import { GuestTrialInlineBanner } from '../components/LegalSecurity';
 import { Scene3DColorRole, Scene3DPrimitive } from '../types/kokiz';
+import vortexArt from '../assets/kokiz_vortex_art.jpg';
 
 const QUICK_3D_IDEAS = [
   'Rüzgar ve kanat akışı',
@@ -203,11 +203,12 @@ export const Scene3DPage: React.FC = () => {
             const w = rect.width;
             const h = rect.height;
 
-            // Deep studio backdrop matching Android Scene3DScreen.kt
+            // Deep studio backdrop matching Android Scene3DScreen.kt with subtle vortex depth bleed
+            ctx.clearRect(0, 0, w, h);
             const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
-            bgGrad.addColorStop(0, '#060811');
-            bgGrad.addColorStop(0.5, '#0d1426');
-            bgGrad.addColorStop(1, '#050508');
+            bgGrad.addColorStop(0, 'rgba(6, 8, 17, 0.84)');
+            bgGrad.addColorStop(0.5, 'rgba(13, 20, 38, 0.72)');
+            bgGrad.addColorStop(1, 'rgba(5, 5, 8, 0.90)');
             ctx.fillStyle = bgGrad;
             ctx.fillRect(0, 0, w, h);
 
@@ -701,6 +702,20 @@ export const Scene3DPage: React.FC = () => {
       }}
       data-testid="scene_3d_viewport"
     >
+      <img
+        src={vortexArt}
+        alt=""
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+          opacity: 0.34,
+          pointerEvents: 'none'
+        }}
+      />
       {/* Full-bleed Interactive 3D Viewport */}
       <canvas
         ref={canvasRef}
@@ -760,11 +775,13 @@ export const Scene3DPage: React.FC = () => {
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
-              <AccentTag
-                text="3D LAB"
-                accentColor="var(--cyan-bright)"
-                containerColor="var(--cyan-container)"
-              />
+              <span
+                className="font-headline"
+                style={{ fontSize: 12, fontWeight: 700, color: 'var(--cyan-bright)', flexShrink: 0 }}
+              >
+                3D Lab
+              </span>
+              <span style={{ color: 'var(--ink-tertiary)', fontSize: 12 }}>•</span>
               <span
                 className="font-headline"
                 style={{

@@ -105,14 +105,12 @@ export const AkisPage: React.FC = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div>
-        <AccentTag
-          text="DOĞRUDAN AKIŞ • KAVRAMSAL ÇÖZÜM"
-          accentColor="var(--cyan-bright)"
-          containerColor="var(--cyan-container)"
-        />
+        <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--cyan-bright)' }}>
+          Doğrudan Akış • Kavramsal Çözüm
+        </div>
         <h1
           className="font-headline"
-          style={{ fontSize: 24, lineHeight: '32px', fontWeight: 700, marginTop: 8, color: 'var(--ink-primary)' }}
+          style={{ fontSize: 24, lineHeight: '32px', fontWeight: 700, marginTop: 4, color: 'var(--ink-primary)' }}
         >
           Akış
         </h1>
@@ -212,12 +210,8 @@ export const AkisPage: React.FC = () => {
               className="kokiz-card"
               style={{ borderColor: 'color-mix(in srgb, var(--cyan) 55%, transparent)', display: 'flex', flexDirection: 'column', gap: 14 }}
             >
-              <div>
-                <AccentTag
-                  text="SÜREKLİ AKIŞ ÖZETİ"
-                  accentColor="var(--cyan-bright)"
-                  containerColor="var(--cyan-container)"
-                />
+              <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--cyan-bright)' }}>
+                SÜREKLİ AKIŞ ÖZETİ
               </div>
               <div>
                 <h2 className="font-headline" style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink-primary)' }}>
@@ -507,6 +501,21 @@ export const AkisPage: React.FC = () => {
                           </p>
                         </div>
 
+                        {currentQuestion.solutionSteps.length > 0 && (
+                          <div className="kokiz-surface-inner">
+                            <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--cyan-bright)' }}>
+                              ÇÖZÜM ADIMLARI
+                            </div>
+                            <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                              {currentQuestion.solutionSteps.map((step, stepIdx) => (
+                                <div key={stepIdx} style={{ fontSize: 12.5, lineHeight: '19px', color: 'var(--ink-secondary)' }}>
+                                  {step}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
                         {!isCorrect && (
                           <>
                             <hr className="kokiz-divider" />
@@ -653,12 +662,8 @@ export const AkisPage: React.FC = () => {
               style={{ borderColor: 'color-mix(in srgb, var(--cyan) 55%, transparent)', display: 'flex', flexDirection: 'column', gap: 12 }}
               data-testid="quick_scan_report_card"
             >
-              <div>
-                <AccentTag
-                  text="HIZLI TARAMA DENEMESİ RAPORU"
-                  accentColor="var(--cyan-bright)"
-                  containerColor="var(--cyan-container)"
-                />
+              <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--cyan-bright)' }}>
+                HIZLI TARAMA DENEMESİ RAPORU
               </div>
 
               <div>
@@ -913,12 +918,8 @@ export const AkisPage: React.FC = () => {
             ) : null
           ) : (
             <section className="kokiz-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div>
-                <AccentTag
-                  text="10 SORULUK KISA TESPİT"
-                  accentColor="var(--amber-bright)"
-                  containerColor="var(--amber-container)"
-                />
+              <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--amber-bright)' }}>
+                10 SORULUK KISA TESPİT
               </div>
               <h2 className="font-headline" style={{ fontSize: 20, fontWeight: 700, color: 'var(--ink-primary)' }}>
                 Hızlı Tarama Denemesi

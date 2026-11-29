@@ -17,6 +17,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -82,10 +83,12 @@ import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -200,12 +203,33 @@ private fun PureBlackWelcomeStage(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF000000))
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 30.dp, vertical = 32.dp)
             .testTag("launch_welcome_screen"),
         contentAlignment = Alignment.Center
     ) {
+        Image(
+            painter = painterResource(id = R.drawable.bg_kokiz_vortex),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alpha = 0.34f,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(Color(0x7A000000), Color(0xF5000000))
+                    )
+                )
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 30.dp, vertical = 32.dp),
+            contentAlignment = Alignment.Center
+        ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -279,6 +303,7 @@ private fun PureBlackWelcomeStage(
                 )
             }
         }
+        }
     }
 }
 
@@ -329,18 +354,47 @@ private fun KokizOverviewIntroStage(
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = "kökiz ne işe yarar?",
-                    style = MaterialTheme.typography.displayMedium.copy(
-                        fontFamily = KokizWordmarkFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 32.sp,
-                        lineHeight = 40.sp
-                    ),
-                    color = Color(0xFFF8FAFC)
-                )
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color(0xFF09090E),
+                    border = BorderStroke(1.dp, Color(0xFF28283A)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(146.dp)
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Image(
+                            painter = painterResource(id = R.drawable.art_kokiz_geometric_figure),
+                            contentDescription = "kökiz kavram analizi görseli",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(Color(0x38000000), Color(0xEC050508))
+                                    )
+                                )
+                        )
+                        Text(
+                            text = "kökiz ne işe yarar?",
+                            style = MaterialTheme.typography.displayMedium.copy(
+                                fontFamily = KokizWordmarkFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 30.sp,
+                                lineHeight = 36.sp
+                            ),
+                            color = Color(0xFFF8FAFC),
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(horizontal = 20.dp, vertical = 18.dp)
+                        )
+                    }
+                }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
                     text = "kökiz, yanlış cevabı yalnızca işaretlemek yerine hatanın kaynağındaki gizli varsayımı bulur, kavram yanılgısını adlandırır ve somut karşı örneklerle kalıcı olarak onarır.",
@@ -596,6 +650,27 @@ private fun StarryCrescentEntryStage(
                     )
                 }
 
+                // Subtle scroll cue line before reveal (zero extra text clutter)
+                if (!hasScrolledReveal) {
+                    val cueAlpha = 0.28f + 0.56f * ((1f + sin(twinklePhase)) * 0.5f)
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 172.dp)
+                            .width(1.5.dp)
+                            .height(28.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = cueAlpha)
+                                    )
+                                )
+                            )
+                    )
+                }
+
                 // Scroll-revealed "Haydi başlayalım" button
                 androidx.compose.animation.AnimatedVisibility(
                     visible = hasScrolledReveal,
@@ -699,6 +774,10 @@ fun LandingScreen(
 ) {
     @Suppress("UNUSED_EXPRESSION")
     localMember
+    @Suppress("UNUSED_EXPRESSION")
+    onSignUpClick
+    @Suppress("UNUSED_EXPRESSION")
+    onSignInClick
 
     val colors = KokizThemeTokens.colors
     var expandedFaqId by remember { mutableStateOf<String?>(DemoSeedData.faqItems.first().id) }
@@ -730,140 +809,113 @@ fun LandingScreen(
                     .widthIn(max = 660.dp)
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 22.dp, vertical = 24.dp),
+                    .padding(horizontal = 22.dp, vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Spacer(modifier = Modifier.height(26.dp))
+                Surface(
+                    shape = RoundedCornerShape(26.dp),
+                    color = Color(0xFF08080F),
+                    border = BorderStroke(1.dp, colors.violet.copy(alpha = 0.28f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Image(
+                            painter = painterResource(id = R.drawable.bg_kokiz_vortex),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.matchParentSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(Color(0x9E06060C), Color(0xEE050508))
+                                    )
+                                )
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 22.dp, vertical = 30.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "kökiz",
+                                style = MaterialTheme.typography.displayLarge.copy(
+                                    fontFamily = KokizWordmarkFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 56.sp,
+                                    lineHeight = 62.sp,
+                                    letterSpacing = (-1.2).sp
+                                ),
+                                color = Color(0xFFF8FAFC),
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.testTag("hero_title_kokiz")
+                            )
 
-                Text(
-                    text = "kökiz",
-                    style = MaterialTheme.typography.displayLarge.copy(
-                        fontFamily = KokizWordmarkFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 56.sp,
-                        lineHeight = 62.sp,
-                        letterSpacing = (-1.2).sp
-                    ),
-                    color = colors.inkPrimary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.testTag("hero_title_kokiz")
-                )
+                            Spacer(modifier = Modifier.height(14.dp))
 
-                Spacer(modifier = Modifier.height(18.dp))
+                            Text(
+                                text = stringResource(R.string.hero_tagline),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = Color(0xFFD4D4E4),
+                                textAlign = TextAlign.Center
+                            )
 
-                Text(
-                    text = stringResource(R.string.hero_tagline),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = colors.inkSecondary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                )
+                            Spacer(modifier = Modifier.height(26.dp))
+
+                            Button(
+                                onClick = onStartLearning,
+                                shape = RoundedCornerShape(18.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.violet,
+                                    contentColor = Color.White
+                                ),
+                                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 16.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(56.dp)
+                                    .testTag("hero_cta_basla")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.hero_cta_start),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Surface(
+                                onClick = { onNavigate(KokizDestination.PROFIL) },
+                                color = Color(0xB80E0E17),
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.dp, Color(0x38FFFFFF)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("hero_cta_profil")
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "Profilim, Ders Durumu ve Çalışma Programı",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = Color(0xFFE8E8F4)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(30.dp))
-
-                Button(
-                    onClick = onStartLearning,
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.violet,
-                        contentColor = Color.White
-                    ),
-                    contentPadding = PaddingValues(horizontal = 28.dp, vertical = 16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .testTag("hero_cta_basla")
-                ) {
-                    Text(
-                        text = stringResource(R.string.hero_cta_start),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Surface(
-                    onClick = { onNavigate(KokizDestination.PROFIL) },
-                    color = colors.surfaceCard,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, colors.surfaceOutlineSubtle),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("hero_cta_profil")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "Profilim, Ders Durumu ve Çalışma Programı",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = colors.inkSecondary
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Button(
-                        onClick = onSignUpClick,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.violet,
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("home_sign_up_button")
-                    ) {
-                        Text(
-                            text = stringResource(R.string.action_sign_up),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = onSignInClick,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, colors.surfaceOutline),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("home_sign_in_button")
-                    ) {
-                        Text(
-                            text = stringResource(R.string.action_sign_in),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = colors.inkPrimary,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Text(
-                    text = "Misafir olarak her aracı 1 kez ücretsiz dene • Ücretsiz üyelikle sınırsız devam et",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.inkTertiary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.testTag("hero_welcome_greeting")
-                )
-
-                Spacer(modifier = Modifier.height(32.dp))
 
                 ProgressiveRevealSection {
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -882,7 +934,56 @@ fun LandingScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(40.dp))
+                Spacer(modifier = Modifier.height(26.dp))
+
+                ProgressiveRevealSection {
+                    Surface(
+                        onClick = { onNavigate(KokizDestination.LAB) },
+                        shape = RoundedCornerShape(22.dp),
+                        color = Color(0xFF0A0A12),
+                        border = BorderStroke(1.dp, colors.violet.copy(alpha = 0.34f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(162.dp)
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            Image(
+                                painter = painterResource(id = R.drawable.art_kokiz_geometric_figure),
+                                contentDescription = "kökiz derin zihin haritası ve teşhis laboratuvarı",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(Color(0x45000000), Color(0xED05050A))
+                                        )
+                                    )
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(horizontal = 20.dp, vertical = 16.dp)
+                            ) {
+                                Text(
+                                    text = "Derin Zihin Haritası",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Color(0xFF7DD3FC)
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Hatanın kökündeki gizli varsayımı adlandır",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = Color(0xFFF8FAFC)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(34.dp))
 
                 ProgressiveRevealSection {
                     SectionHeading(

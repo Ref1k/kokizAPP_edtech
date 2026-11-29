@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Calendar, Lock, RefreshCw, Send, Sparkles, Trash2, Volume2 } from 'lucide-react';
 import { useKokiz } from '../context/KokizContext';
-import { AccentTag, AiDisclaimerStrip } from '../components/KokizChrome';
+import { AiDisclaimerStrip } from '../components/KokizChrome';
 import { GuestTrialInlineBanner } from '../components/LegalSecurity';
 import { kokizAudio } from '../services/audio';
 import { CHAT_ROLE_META, ChatRoleKey } from '../types/kokiz';
@@ -36,12 +36,6 @@ export const ChatPage: React.FC = () => {
     threadEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [chatMessages.length, chatLoading]);
 
-  const roleBadges: Record<ChatRoleKey, string> = {
-    socratic: 'SOKRATİK DİYALOG',
-    fast: 'HIZLI ÖZET',
-    stem: 'MATEMATİK & FİZİK'
-  };
-
   const handleSend = () => {
     const trimmed = input.trim();
     if (!trimmed || chatLoading) return;
@@ -54,17 +48,15 @@ export const ChatPage: React.FC = () => {
       {/* Header & Clear */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <div style={{ minWidth: 0, flex: 1 }}>
-          <AccentTag
-            text={roleBadges[chatRole]}
-            accentColor="var(--cyan-bright)"
-            containerColor="var(--cyan-container)"
-          />
           <h1
             className="font-headline"
-            style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink-primary)', marginTop: 6 }}
+            style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink-primary)' }}
           >
             kökiz Sohbet
           </h1>
+          <p style={{ fontSize: 12.5, color: 'var(--ink-tertiary)', marginTop: 2 }}>
+            {CHAT_ROLE_META[chatRole].title}
+          </p>
         </div>
         <button
           type="button"

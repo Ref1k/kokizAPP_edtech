@@ -42,6 +42,7 @@ import {
 } from '../types/kokiz';
 import { AiTransparencyBadge } from './LegalSecurity';
 import { ProfileAvatarCircle } from './SubjectStatus';
+import vortexArt from '../assets/kokiz_vortex_art.jpg';
 
 export const AccentTag: React.FC<{
   text: string;
@@ -63,7 +64,13 @@ export const AccentTag: React.FC<{
 export const AiDisclaimerStrip: React.FC = () => <AiTransparencyBadge compact />;
 
 export const KokizBackdrop: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="kokiz-backdrop">{children}</div>
+  <div className="kokiz-backdrop">
+    <div className="kokiz-depth-layer" aria-hidden="true">
+      <img src={vortexArt} alt="" className="kokiz-depth-vortex-img" />
+      <div className="kokiz-depth-scrim" />
+    </div>
+    <div className="kokiz-backdrop-content">{children}</div>
+  </div>
 );
 
 export const KokizTopBar: React.FC<{
@@ -960,28 +967,27 @@ export const KokizAuthSheet: React.FC<{
                 )}
               </button>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '2px 0' }}>
-                <hr className="kokiz-divider" style={{ flex: 1 }} />
-                <span className="font-headline" style={{ fontSize: 11.5, color: 'var(--ink-tertiary)' }}>
-                  veya
-                </span>
-                <hr className="kokiz-divider" style={{ flex: 1 }} />
-              </div>
+              {firebaseConfigured && (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '2px 0' }}>
+                    <hr className="kokiz-divider" style={{ flex: 1 }} />
+                    <span className="font-headline" style={{ fontSize: 11.5, color: 'var(--ink-tertiary)' }}>
+                      veya
+                    </span>
+                    <hr className="kokiz-divider" style={{ flex: 1 }} />
+                  </div>
 
-              <button
-                type="button"
-                disabled={isLoading}
-                onClick={() => void onGoogleSignIn()}
-                className="kokiz-btn kokiz-btn-outline"
-                style={{ width: '100%' }}
-                data-testid="google_sign_in_button"
-              >
-                Google ile Devam Et
-              </button>
-              {!firebaseConfigured && (
-                <p style={{ fontSize: 11.5, color: 'var(--ink-tertiary)', textAlign: 'center' }}>
-                  Not: Bulut senkronizasyonu (Google ile Bağlan) için Firebase ortam değişkenleri yoksa yerel PBKDF2 üyeliği ve misafir modu tam olarak çalışır.
-                </p>
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() => void onGoogleSignIn()}
+                    className="kokiz-btn kokiz-btn-outline"
+                    style={{ width: '100%' }}
+                    data-testid="google_sign_in_button"
+                  >
+                    Google ile Devam Et
+                  </button>
+                </>
               )}
 
               <button

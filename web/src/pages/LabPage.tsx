@@ -12,6 +12,7 @@ import { useKokiz } from '../context/KokizContext';
 import { AccentTag, AiDisclaimerStrip } from '../components/KokizChrome';
 import { GuestTrialInlineBanner } from '../components/LegalSecurity';
 import { LAB_MODE_META, LabMode, trialFeatureForLabMode } from '../types/kokiz';
+import figureArt from '../assets/kokiz_figure_art.jpg';
 
 export const LabPage: React.FC = () => {
   const {
@@ -100,22 +101,42 @@ export const LabPage: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div>
-        <AccentTag
-          text="kökiz Lab • Anonim Bilişsel Analiz"
-          accentColor="var(--cyan-bright)"
-          containerColor="var(--cyan-container)"
+      <div
+        className="kokiz-art-banner"
+        style={{
+          padding: '22px 20px 18px',
+          borderColor: 'color-mix(in srgb, var(--cyan) 30%, transparent)'
+        }}
+      >
+        <img
+          src={figureArt}
+          alt=""
+          aria-hidden="true"
+          className="kokiz-art-banner-img"
+          style={{ objectPosition: 'center 25%', opacity: 0.62 }}
         />
-        <h1
-          className="font-headline"
-          style={{ fontSize: 24, lineHeight: '32px', fontWeight: 700, marginTop: 8, color: 'var(--ink-primary)' }}
-        >
-          Akıl Yürütme Laboratuvarı
-        </h1>
-        <p style={{ fontSize: 14, lineHeight: '21px', color: 'var(--ink-secondary)', marginTop: 4 }}>
-          Üç teşhis aracından birini seç ve çalışmak istediğin konuyu yaz; Gemini senaryoyu tam olarak senin seçtiğin
-          konuya göre oluştursun.
-        </p>
+        <div
+          className="kokiz-art-banner-scrim"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(6,6,14,0.42) 0%, rgba(7,7,14,0.78) 56%, rgba(8,8,14,0.94) 100%)'
+          }}
+        />
+        <div className="kokiz-art-banner-body">
+          <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 600, color: '#7DD3FC' }}>
+            kökiz Lab • Anonim Bilişsel Analiz
+          </div>
+          <h1
+            className="font-headline"
+            style={{ fontSize: 24, lineHeight: '32px', fontWeight: 700, marginTop: 4, color: '#F8FAFC' }}
+          >
+            Akıl Yürütme Laboratuvarı
+          </h1>
+          <p style={{ fontSize: 14, lineHeight: '21px', color: '#D6D8E4', marginTop: 4 }}>
+            Üç teşhis aracından birini seç ve çalışmak istediğin konuyu yaz; yapay zekâ senaryoyu tam olarak senin
+            seçtiğin konuya göre oluştursun.
+          </p>
+        </div>
       </div>
 
       {/* 3 Lab Mode Pills */}
@@ -414,7 +435,10 @@ export const LabPage: React.FC = () => {
             gap: 12
           }}
         >
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+            <span className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--cyan-bright)' }}>
+              TEŞHİS RAPORU • {modeInfo.title.toUpperCase()}
+            </span>
             {labAiResult.isLocalFallback && (
               <AccentTag
                 text="YEREL GÜVENLİ YEDEK"
@@ -422,11 +446,6 @@ export const LabPage: React.FC = () => {
                 containerColor="var(--amber-container)"
               />
             )}
-            <AccentTag
-              text={`TEŞHİS RAPORU • ${modeInfo.title.toUpperCase()}`}
-              accentColor="var(--cyan-bright)"
-              containerColor="var(--cyan-container)"
-            />
           </div>
 
           <h2 className="font-headline" style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink-primary)' }}>

@@ -115,20 +115,22 @@ fun onGoogleSignInClicked(
 ) {
     val auth = safeFirebaseAuth(context)
     if (auth == null) {
-        onAuthError("Bu derlemede Firebase yapılandırması bulunamadı; misafir veya yerel hesapla devam edebilirsin.")
+        Log.i(AUTH_TAG, "Firebase unavailable in this build; staying in local/guest mode.")
+        onAuthCancelled()
         return
     }
 
     val clientId = try {
         context.getString(R.string.default_web_client_id)
     } catch (_: Exception) {
-        onAuthError("Google giriş yapılandırması eksik: default_web_client_id bulunamadı.")
+        Log.i(AUTH_TAG, "default_web_client_id not configured; staying in local/guest mode.")
+        onAuthCancelled()
         return
     }
 
     val activity = context.findActivity()
     if (activity == null) {
-        onAuthError("Giriş penceresi başlatılamadı.")
+        onAuthCancelled()
         return
     }
 
@@ -147,14 +149,14 @@ fun onGoogleSignInClicked(
                 ).await()
                 onAuthSuccess()
             } else {
-                onAuthError("Beklenmeyen kimlik bilgisi türü alındı.")
+                onAuthCancelled()
             }
         } catch (e: GetCredentialCancellationException) {
             Log.w(AUTH_TAG, "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
             onAuthCancelled()
         } catch (e: Exception) {
-            Log.e(AUTH_TAG, "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "Google ile giriş başarısız oldu.")
+            Log.w(AUTH_TAG, "Google Sign-In skipped cleanly: ${e.message}", e)
+            onAuthCancelled()
         }
     }
 }

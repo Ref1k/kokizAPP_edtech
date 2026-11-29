@@ -1099,10 +1099,7 @@ class KokizViewModel(
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
                     val rootError = firestoreError ?: error
-                    Log.w(VM_TAG, "Error observing user profile", rootError)
-                    _uiState.update {
-                        it.copy(statusBanner = "Bulut profili senkronize edilemedi: ${rootError.message ?: "Bilinmeyen hata"}")
-                    }
+                    Log.w(VM_TAG, "Cloud profile sync skipped silently; keeping local state", rootError)
                 }
                 .collect { profile ->
                     if (profile != null) {
@@ -1127,10 +1124,7 @@ class KokizViewModel(
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
                     val rootError = firestoreError ?: error
-                    Log.w(VM_TAG, "Error observing misconceptions", rootError)
-                    _uiState.update {
-                        it.copy(statusBanner = "Eksiklerim verisi alınamadı: ${rootError.message ?: "Bağlantı hatası"}")
-                    }
+                    Log.w(VM_TAG, "Cloud gaps sync skipped silently; keeping local state", rootError)
                 }
                 .collect { cloudGaps ->
                     _uiState.update { it.copy(gaps = cloudGaps) }
@@ -1180,7 +1174,7 @@ class KokizViewModel(
             if (_uiState.value.isCloudSynced) {
                 val res = firestoreRepository.updateKvkkConsent(enabled)
                 if (res.isFailure) {
-                    _uiState.update { it.copy(statusBanner = "KVKK tercihi buluta kaydedilemedi.") }
+                    Log.w(VM_TAG, "Cloud KVKK sync skipped cleanly", res.exceptionOrNull())
                 }
             }
         }
@@ -2304,20 +2298,19 @@ class KokizViewModel(
 
     fun updateGapStatus(gapId: String, status: GapStatus) {
         val targetGap = _uiState.value.gaps.firstOrNull { it.id == gapId }
+        _uiState.update { state ->
+            state.copy(
+                gaps = state.gaps.map { gap ->
+                    if (gap.id == gapId) gap.copy(status = status.key) else gap
+                }
+            )
+        }
         if (_uiState.value.isCloudSynced) {
             viewModelScope.launch {
                 val res = firestoreRepository.updateGapStatus(gapId, status)
                 if (res.isFailure) {
-                    _uiState.update { it.copy(statusBanner = "Durum güncellenemedi.") }
+                    Log.w(VM_TAG, "Cloud gap status update skipped cleanly", res.exceptionOrNull())
                 }
-            }
-        } else {
-            _uiState.update { state ->
-                state.copy(
-                    gaps = state.gaps.map { gap ->
-                        if (gap.id == gapId) gap.copy(status = status.key) else gap
-                    }
-                )
             }
         }
         if (status == GapStatus.REPAIRED && _uiState.value.notificationsEnabled && targetGap != null) {
@@ -2331,16 +2324,15 @@ class KokizViewModel(
     }
 
     fun deleteGap(gapId: String) {
+        _uiState.update { state ->
+            state.copy(gaps = state.gaps.filterNot { it.id == gapId })
+        }
         if (_uiState.value.isCloudSynced) {
             viewModelScope.launch {
                 val res = firestoreRepository.deleteMisconceptionGap(gapId)
                 if (res.isFailure) {
-                    _uiState.update { it.copy(statusBanner = "Kayıt silinemedi.") }
+                    Log.w(VM_TAG, "Cloud gap delete skipped cleanly", res.exceptionOrNull())
                 }
-            }
-        } else {
-            _uiState.update { state ->
-                state.copy(gaps = state.gaps.filterNot { it.id == gapId })
             }
         }
     }

@@ -116,9 +116,33 @@ class KokizChatRepository {
         }
     }
 
+    private fun buildOfflineCoachReply(role: ChatRole, prompt: String): String {
+        val snippet = prompt.take(90)
+        return when (role) {
+            ChatRole.FAST_CHECK -> """
+                Şu an yerel demo modundayız; "$snippet" başlığı için hızlı kontrol adımları:
+                1. Sorunun kökünde verilen birim, tanım kümesi ve kısıtları tek satırda sabitle.
+                2. Sonucu bulduktan sonra uç değerlerden biriyle (örneğin 0 veya 1) yerine koyup doğrula.
+                3. Çeldiricilerin hangi varsayımı kullandığını bir cümleyle karşılaştır.
+            """.trimIndent()
+
+            ChatRole.STEM_SPECIALIST -> """
+                Yerel analiz modunda "$snippet" konusu için temel kontrol çerçevesi:
+                1. Değişkenler arasındaki ilişkiyi (doğrusal, orantısal veya türev/değişim hızı) netleştir.
+                2. İşaret ve yön varsayımını her adımda ayrı kontrol et; çoğu kavram yanılgısı burada gizlenir.
+                3. İstersen kökiz Lab içinden aynı konuyu seçerek adım adım kopma analizi de yapabilirsin.
+            """.trimIndent()
+
+            ChatRole.SOCRATIC_COACH -> """
+                Yerel rehberlik modunda birlikte adım adım gidelim. "$snippet" hakkında şu soruyu yanıtlayarak başla:
+                Bu durumun doğru olabilmesi için hangi temel kuralın mutlaka sağlanması gerekir? Kendi cümlenle yazdığında bir sonraki adıma geçelim.
+            """.trimIndent()
+        }
+    }
+
     /**
      * Streams a multi-turn Gemini response preserving valid conversation history.
-     * Emits cumulative text chunks as they arrive, with automatic unary fallback on SSE stall.
+     * Emits cumulative text chunks as they arrive, with automatic unary fallback and quiet local demo fallback.
      */
     @OptIn(FlowPreview::class)
     fun streamReply(
@@ -132,8 +156,9 @@ class KokizChatRepository {
         val model = try {
             modelFor(role)
         } catch (e: Exception) {
-            Log.w(CHAT_TAG, "Firebase AI chat unavailable (${e.message})")
-            throw Exception("Yapay zekâ servisi şu an çevrimdışı veya yapılandırılmamış; Akış ve Demo modlarıyla çalışabilirsin.")
+            Log.w(CHAT_TAG, "Firebase AI chat unavailable (${e.message}); using local demo reply.")
+            emit(buildOfflineCoachReply(role, cleanPrompt))
+            return@flow
         }
         val firebaseHistory = buildValidHistory(history)
         val requestContents: List<Content> = firebaseHistory + content(role = "user") {
@@ -142,7 +167,6 @@ class KokizChatRepository {
 
         val accumulated = StringBuilder()
         var needsUnaryFallback = false
-        var primaryFailure: Exception? = null
 
         val startMs = System.currentTimeMillis()
         Log.d(
@@ -174,7 +198,6 @@ class KokizChatRepository {
                 return@flow
             }
             needsUnaryFallback = true
-            primaryFailure = e
             Log.w(
                 CHAT_TAG,
                 "Stream timed out before first token (${System.currentTimeMillis() - startMs}ms); trying unary fallback."
@@ -188,7 +211,6 @@ class KokizChatRepository {
                 return@flow
             }
             needsUnaryFallback = true
-            primaryFailure = e
             Log.w(
                 CHAT_TAG,
                 "Stream failed (${e.javaClass.simpleName}: ${e.message}); trying unary fallback."
@@ -208,17 +230,13 @@ class KokizChatRepository {
                     )
                     emit(fallbackText)
                 } else {
-                    throw IllegalStateException("Yapay zekâ boş yanıt döndürdü. Lütfen tekrar dene.")
+                    emit(buildOfflineCoachReply(role, cleanPrompt))
                 }
-            } catch (e: TimeoutCancellationException) {
-                Log.e(CHAT_TAG, "Chat request timed out after streaming and unary fallback", e)
-                throw Exception("Bağlantı zaman aşımına uğradı. İnternet bağlantını kontrol edip tekrar deneyebilirsin.")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e(CHAT_TAG, "Chat unary fallback failed", e)
-                val detail = e.localizedMessage ?: primaryFailure?.localizedMessage
-                throw Exception(detail ?: "Sohbet yanıtı alınamadı. Lütfen tekrar dene.")
+                Log.w(CHAT_TAG, "Chat unary fallback unavailable (${e.message}); emitting local demo reply.")
+                emit(buildOfflineCoachReply(role, cleanPrompt))
             }
         }
     }.flowOn(Dispatchers.IO)

@@ -56,8 +56,10 @@ import {
   updateCloudProfileFields
 } from '../services/firebase';
 import {
+  analyzeLabModeAi,
   diagnoseFlowAnswerAi,
   generate3DSceneAi,
+  generateAiStudyProgramAi,
   generateAkisQuestionBatchAi,
   generateChatReplyAi,
   generateLabScenarioAi,
@@ -375,7 +377,7 @@ interface KokizContextValue {
     topic: string,
     goalNote: string
   ) => void;
-  generateAiProgram: () => void;
+  generateAiProgram: () => Promise<void>;
   toggleProgramItem: (id: string) => void;
   deleteProgramItem: (id: string) => void;
 
@@ -638,6 +640,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       try {
         const profile = await ensureCloudUserProfile(user.uid, prefs.kvkkConsent);
+        if (!profile) return;
         setDuelBestScore(profile.duelBestScore);
         setPrefs((p) => ({ ...p, kvkkConsent: profile.kvkkConsent }));
 
@@ -651,7 +654,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               bookmarkedTopicIds: docData.bookmarkedTopicIds
             }));
           },
-          (err) => setStatusBanner(`Bulut profil hatası: ${err}`)
+          () => {}
         );
 
         unsubGaps = observeCloudGaps(
@@ -659,7 +662,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           (cloudGaps) => {
             setScoped((prev) => ({ ...prev, gaps: cloudGaps }));
           },
-          (err) => setStatusBanner(`Eksiklerim senkronizasyon hatası: ${err}`)
+          () => {}
         );
 
         unsubLab = observeCloudLabSessions(
@@ -669,8 +672,8 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           },
           () => {}
         );
-      } catch (err) {
-        setStatusBanner(err instanceof Error ? err.message : 'Bulut bağlantısı kurulamadı.');
+      } catch {
+        // Silently keep local/guest state if cloud is unreachable or unconfigured
       }
     });
 
@@ -835,34 +838,34 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             aiRepairSummary: params.aiRepairSummary,
             subjectHint: params.subjectHint
           });
-        } catch (err) {
-          setStatusBanner(err instanceof Error ? err.message : 'Eksik kaydı buluta yazılamadı.');
+          return;
+        } catch {
+          // Fall through silently to local scoped storage if Firestore write fails
         }
-      } else {
-        const localGap: MisconceptionGapDoc = {
-          id: `local_gap_${crypto.randomUUID()}`,
-          userId: localMember ? 'local_member' : 'guest',
-          questionId: params.questionId,
-          topic: params.topic,
-          misconceptionName: params.misconceptionName,
-          rootHint: params.rootHint,
-          learningOutcome: params.learningOutcome,
-          status: 'active',
-          source: params.source,
-          aiRepairSummary: params.aiRepairSummary,
-          subjectHint: params.subjectHint,
-          createdAtMillis: Date.now()
-        };
-        setScoped((prev) => ({
-          ...prev,
-          gaps: [
-            localGap,
-            ...prev.gaps.filter(
-              (g) => !(g.topic === params.topic && g.misconceptionName === params.misconceptionName)
-            )
-          ]
-        }));
       }
+      const localGap: MisconceptionGapDoc = {
+        id: `local_gap_${crypto.randomUUID()}`,
+        userId: localMember ? 'local_member' : 'guest',
+        questionId: params.questionId,
+        topic: params.topic,
+        misconceptionName: params.misconceptionName,
+        rootHint: params.rootHint,
+        learningOutcome: params.learningOutcome,
+        status: 'active',
+        source: params.source,
+        aiRepairSummary: params.aiRepairSummary,
+        subjectHint: params.subjectHint,
+        createdAtMillis: Date.now()
+      };
+      setScoped((prev) => ({
+        ...prev,
+        gaps: [
+          localGap,
+          ...prev.gaps.filter(
+            (g) => !(g.topic === params.topic && g.misconceptionName === params.misconceptionName)
+          )
+        ]
+      }));
     },
     [uid, localMember]
   );
@@ -1033,14 +1036,16 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const signInWithGoogle = useCallback(async () => {
     setAuthSheet((p) => ({ ...p, loading: true, error: null }));
     try {
-      await signInWithGooglePopup();
+      const user = await signInWithGooglePopup();
+      if (!user) {
+        setAuthSheet((p) => ({ ...p, open: false, loading: false, error: null }));
+        return;
+      }
       setActiveGuestLimitPrompt(null);
       setAuthSheet((p) => ({ ...p, open: false, loading: false, error: null }));
       setStatusBanner('Google hesabınla oturum açıldı; verilerin bulutla eşitleniyor.');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Google oturumu açılamadı.';
-      setAuthSheet((p) => ({ ...p, loading: false, error: msg }));
-      setStatusBanner(msg);
+    } catch {
+      setAuthSheet((p) => ({ ...p, open: false, loading: false, error: null }));
     }
   }, []);
 
@@ -1279,49 +1284,26 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     []
   );
 
-  const generateAiProgram = useCallback(() => {
-    const activeGaps = scoped.gaps.filter((g) => g.status !== 'repaired');
-    const primaryGap = activeGaps[0];
-    const secondaryGap = activeGaps[1];
-    const defaultSubj = scoped.subjects[0]?.name || 'Matematik';
-    const paceLabel =
-      scoped.learningPace === 'intensive'
-        ? 'Yoğun'
-        : scoped.learningPace === 'steady'
-          ? 'Sakin'
-          : 'Dengeli';
+  const generateAiProgram = useCallback(async () => {
+    setStatusBanner('Eksiklerim ve tempona göre çalışma programı hazırlanıyor...');
+    try {
+      const generated = await generateAiStudyProgramAi(
+        scoped.gaps,
+        scoped.subjects,
+        scoped.learningPace,
+        prefs.reminderTime,
+        localMember
+      );
 
-    const generated: StudyProgramItem[] = [
-      {
-        id: `prog_ai_${crypto.randomUUID().slice(0, 6)}`,
-        dayLabel: 'Bugün',
-        timeSlot: `${prefs.reminderTime} - 20:45`,
-        subject: primaryGap?.subjectHint || defaultSubj,
-        topic: primaryGap?.topic || 'Kök Yanılgı Onarım Bloğu',
-        goalNote: primaryGap
-          ? `${paceLabel} plan: '${primaryGap.misconceptionName}' için kökiz Lab'da karşı örnek incele.`
-          : `${paceLabel} plan: Akış modülünde 5 kavramsal teşhis sorusu çöz.`,
-        isCompleted: false,
-        source: 'ai'
-      },
-      {
-        id: `prog_ai_${crypto.randomUUID().slice(0, 6)}`,
-        dayLabel: 'Yarın',
-        timeSlot: '18:30 - 19:15',
-        subject: secondaryGap?.subjectHint || scoped.subjects[1]?.name || 'Fizik',
-        topic: secondaryGap?.topic || 'Sinaptik Pekiştirme Turu',
-        goalNote: 'Sinaptik beyin ağında 30 sn süreli 10 soruluk refleks turu tamamla.',
-        isCompleted: false,
-        source: 'ai'
-      }
-    ];
-
-    setScoped((p) => ({
-      ...p,
-      programItems: [...generated, ...p.programItems.filter((it) => it.source !== 'ai')]
-    }));
-    setStatusBanner('Eksiklerim ve tempon doğrultusunda asistan program önerisi hazırlandı.');
-  }, [scoped.gaps, scoped.subjects, scoped.learningPace, prefs.reminderTime]);
+      setScoped((p) => ({
+        ...p,
+        programItems: [...generated, ...p.programItems.filter((it) => it.source !== 'ai')]
+      }));
+      setStatusBanner('Eksiklerim ve tempon doğrultusunda asistan program önerisi hazırlandı.');
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : 'Çalışma programı hazırlanırken Gemini API hatası oluştu.');
+    }
+  }, [scoped.gaps, scoped.subjects, scoped.learningPace, prefs.reminderTime, localMember]);
 
   const resolveSubjectForGap = useCallback((gap: MisconceptionGapDoc): string => {
     if (gap.subjectHint && gap.subjectHint.trim()) return gap.subjectHint.trim();
@@ -1414,10 +1396,21 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         sessionActive: true,
         loadingInitial: true
       });
-      const { questions } = await generateAkisQuestionBatchAi(cleanTopic, scoped.educationLevel, 5, 0);
-      setContinuousAkis((prev) =>
-        prev.sessionActive ? { ...prev, loadingInitial: false, questions, batchIndex: 1 } : prev
-      );
+      try {
+        const { questions } = await generateAkisQuestionBatchAi(
+          cleanTopic,
+          scoped.educationLevel,
+          5,
+          0,
+          localMember
+        );
+        setContinuousAkis((prev) =>
+          prev.sessionActive ? { ...prev, loadingInitial: false, questions, batchIndex: 1 } : prev
+        );
+      } catch (err) {
+        setContinuousAkis(INITIAL_CONTINUOUS);
+        setStatusBanner(err instanceof Error ? err.message : 'Akış soruları üretilirken Gemini API hatası oluştu.');
+      }
     },
     [prefs.kvkkConsent, hasUsedGuestTrial, localMember, scoped.educationLevel]
   );
@@ -1491,8 +1484,16 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     setContinuousAkis((prev) => ({ ...prev, aiLoading: true, aiError: null }));
     const cleanReason = anonymizeForAi(continuousAkis.studentReasoning, localMember);
-    const res = await diagnoseFlowAnswerAi(question, selected, cleanReason);
-    setContinuousAkis((prev) => ({ ...prev, aiLoading: false, aiResult: res }));
+    try {
+      const res = await diagnoseFlowAnswerAi(question, selected, cleanReason, localMember);
+      setContinuousAkis((prev) => ({ ...prev, aiLoading: false, aiResult: res }));
+    } catch (err) {
+      setContinuousAkis((prev) => ({
+        ...prev,
+        aiLoading: false,
+        aiError: err instanceof Error ? err.message : 'Teşhis analizi sırasında Gemini API hatası oluştu.'
+      }));
+    }
   }, [prefs.kvkkConsent, continuousAkis, localMember]);
 
   const nextContinuousQuestion = useCallback(async () => {
@@ -1502,25 +1503,34 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     const nextIdx = continuousAkis.currentIndex + 1;
     if (nextIdx >= continuousAkis.questions.length) {
-      setContinuousAkis((prev) => ({ ...prev, loadingMore: true }));
-      const { questions: extra } = await generateAkisQuestionBatchAi(
-        continuousAkis.topicPrompt,
-        scoped.educationLevel,
-        4,
-        continuousAkis.batchIndex
-      );
-      setContinuousAkis((prev) => ({
-        ...prev,
-        loadingMore: false,
-        questions: [...prev.questions, ...extra],
-        currentIndex: nextIdx,
-        batchIndex: prev.batchIndex + 1,
-        selectedOptionIndex: null,
-        answerSubmitted: false,
-        studentReasoning: '',
-        aiError: null,
-        aiResult: null
-      }));
+      setContinuousAkis((prev) => ({ ...prev, loadingMore: true, aiError: null }));
+      try {
+        const { questions: extra } = await generateAkisQuestionBatchAi(
+          continuousAkis.topicPrompt,
+          scoped.educationLevel,
+          4,
+          continuousAkis.batchIndex,
+          localMember
+        );
+        setContinuousAkis((prev) => ({
+          ...prev,
+          loadingMore: false,
+          questions: [...prev.questions, ...extra],
+          currentIndex: nextIdx,
+          batchIndex: prev.batchIndex + 1,
+          selectedOptionIndex: null,
+          answerSubmitted: false,
+          studentReasoning: '',
+          aiError: null,
+          aiResult: null
+        }));
+      } catch (err) {
+        setContinuousAkis((prev) => ({
+          ...prev,
+          loadingMore: false,
+          aiError: err instanceof Error ? err.message : 'Yeni sorular alınırken Gemini API hatası oluştu.'
+        }));
+      }
     } else {
       setContinuousAkis((prev) => ({
         ...prev,
@@ -1532,7 +1542,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         aiResult: null
       }));
     }
-  }, [hasUsedGuestTrial, continuousAkis, scoped.educationLevel]);
+  }, [hasUsedGuestTrial, continuousAkis, scoped.educationLevel, localMember]);
 
   const startQuickScan = useCallback(
     async (rawScope: string) => {
@@ -1555,18 +1565,24 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         isAiGenerated: false
       });
 
-      const { questions, isFallback } = await generateAkisQuestionBatchAi(
-        cleanScope,
-        scoped.educationLevel,
-        10,
-        0
-      );
-      setQuickScan((prev) => ({
-        ...prev,
-        loading: false,
-        questions: questions.slice(0, 10),
-        isAiGenerated: !isFallback
-      }));
+      try {
+        const { questions, isFallback } = await generateAkisQuestionBatchAi(
+          cleanScope,
+          scoped.educationLevel,
+          10,
+          0,
+          localMember
+        );
+        setQuickScan((prev) => ({
+          ...prev,
+          loading: false,
+          questions: questions.slice(0, 10),
+          isAiGenerated: !isFallback
+        }));
+      } catch (err) {
+        setQuickScan(INITIAL_QUICK_SCAN);
+        setStatusBanner(err instanceof Error ? err.message : 'Hızlı tarama soruları oluşturulurken Gemini API hatası oluştu.');
+      }
     },
     [prefs.kvkkConsent, consumeGuestTrialOrPrompt, localMember, scoped.educationLevel]
   );
@@ -1653,10 +1669,17 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setLabScenarioError(null);
       setLabAiResult(null);
       setLabAiError(null);
-      const scenario = await generateLabScenarioAi(labMode, cleaned, scoped.educationLevel);
-      setLabScenario(scenario);
-      setSelectedRuptureStep(0);
-      setLabScenarioLoading(false);
+      try {
+        const scenario = await generateLabScenarioAi(labMode, cleaned, scoped.educationLevel, localMember);
+        setLabScenario(scenario);
+        setSelectedRuptureStep(0);
+      } catch (err) {
+        setLabScenarioError(
+          err instanceof Error ? err.message : 'Senaryo oluşturulurken Gemini API hatası oluştu.'
+        );
+      } finally {
+        setLabScenarioLoading(false);
+      }
     },
     [prefs.kvkkConsent, localMember, consumeGuestTrialOrPrompt, labMode, scoped.educationLevel]
   );
@@ -1687,35 +1710,43 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const trialKey = trialFeatureForLabMode(labMode);
     if (!consumeGuestTrialOrPrompt(trialKey)) return;
 
-    const question: QuestionCard = labScenario
-      ? {
-          id: labScenario.id,
-          topic: labScenario.topic,
-          subject: labScenario.subject,
-          difficulty: 'kökiz Lab',
-          question: labScenario.question,
-          options: ['Senaryo Adımı'],
-          answer: 0,
-          rootHint: labScenario.rootHint,
-          learningOutcome: labScenario.learningOutcome,
-          optionDiagnostics: {},
-          solutionSteps: labScenario.solutionSteps
-        }
-      : DEMO_QUESTIONS[0];
+    const scenario: DynamicLabScenario = labScenario ?? {
+      id: DEMO_QUESTIONS[0].id,
+      subject: DEMO_QUESTIONS[0].subject,
+      topic: DEMO_QUESTIONS[0].topic,
+      question: DEMO_QUESTIONS[0].question,
+      solutionSteps: DEMO_QUESTIONS[0].solutionSteps,
+      rootHint: DEMO_QUESTIONS[0].rootHint,
+      learningOutcome: DEMO_QUESTIONS[0].learningOutcome,
+      isAiGenerated: false
+    };
 
     setLabAiLoading(true);
     setLabAiError(null);
     const cleanInput = anonymizeForAi(labStudentInput, localMember);
-    const res = await diagnoseFlowAnswerAi(question, 0, cleanInput);
+    let res: AiDiagnosisResult;
+    try {
+      res = await analyzeLabModeAi(
+        labMode,
+        scenario,
+        selectedRuptureStep,
+        cleanInput,
+        localMember
+      );
+    } catch (err) {
+      setLabAiLoading(false);
+      setLabAiError(err instanceof Error ? err.message : 'Laboratuvar analizi sırasında Gemini API hatası oluştu.');
+      return;
+    }
     setLabAiLoading(false);
     setLabAiResult(res);
-    recordInAppStudyHours(question.subject || question.topic, 0.2);
+    recordInAppStudyHours(scenario.subject || scenario.topic, 0.2);
 
     const summary = `${res.cognitiveTrigger} Karşı örnek: ${res.counterExample}`;
     if (uid) {
       void addCloudLabSession(uid, {
         mode: labMode,
-        topic: question.topic,
+        topic: scenario.topic,
         misconceptionName: res.misconceptionName,
         summary
       });
@@ -1727,7 +1758,7 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             id: `local_lab_${crypto.randomUUID()}`,
             userId: localMember ? 'local_member' : 'guest',
             mode: labMode,
-            topic: question.topic,
+            topic: scenario.topic,
             misconceptionName: res.misconceptionName,
             summary,
             createdAtMillis: Date.now()
@@ -1738,20 +1769,21 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     await recordMisconceptionGap({
-      questionId: question.id,
-      topic: question.topic,
+      questionId: scenario.id,
+      topic: scenario.topic,
       misconceptionName: res.misconceptionName,
-      rootHint: question.rootHint,
-      learningOutcome: question.learningOutcome,
+      rootHint: scenario.rootHint,
+      learningOutcome: scenario.learningOutcome,
       source: 'lab',
       aiRepairSummary: res.cognitiveTrigger,
-      subjectHint: question.subject
+      subjectHint: scenario.subject
     });
   }, [
     prefs.kvkkConsent,
     labMode,
     consumeGuestTrialOrPrompt,
     labScenario,
+    selectedRuptureStep,
     labStudentInput,
     localMember,
     recordInAppStudyHours,
@@ -1815,9 +1847,16 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setScene3DPrompt(clean);
       setScene3DLoading(true);
       setScene3DError(null);
-      const spec = await generate3DSceneAi(clean);
-      setActiveScene3D(spec);
-      setScene3DLoading(false);
+      try {
+        const spec = await generate3DSceneAi(clean, localMember);
+        setActiveScene3D(spec);
+      } catch (err) {
+        setScene3DError(
+          err instanceof Error ? err.message : '3D sahne üretilirken Gemini API hatası oluştu.'
+        );
+      } finally {
+        setScene3DLoading(false);
+      }
     },
     [prefs.kvkkConsent, consumeGuestTrialOrPrompt, localMember]
   );
@@ -1849,18 +1888,24 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         loadingQuestion: true
       });
 
-      const firstQ = await generateSinaptikQuestionAi(
-        chosenAreas[0],
-        effectiveLevel,
-        scoped.universityDepartment,
-        1
-      );
-      setSinaptikRun((prev) => ({
-        ...prev,
-        loadingQuestion: false,
-        currentQuestion: firstQ,
-        secondsRemaining: 30
-      }));
+      try {
+        const firstQ = await generateSinaptikQuestionAi(
+          chosenAreas[0],
+          effectiveLevel,
+          scoped.universityDepartment,
+          1,
+          localMember
+        );
+        setSinaptikRun((prev) => ({
+          ...prev,
+          loadingQuestion: false,
+          currentQuestion: firstQ,
+          secondsRemaining: 30
+        }));
+      } catch (err) {
+        setSinaptikRun(INITIAL_SINAPTIK);
+        setStatusBanner(err instanceof Error ? err.message : 'Sinaptik sorusu üretilirken Gemini API hatası oluştu.');
+      }
     },
     [
       prefs.kvkkConsent,
@@ -1974,19 +2019,29 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       lastMisconceptionHint: null,
       secondsRemaining: 30
     }));
-    const q = await generateSinaptikQuestionAi(
-      area,
-      sinaptikRun.educationLevel,
-      scoped.universityDepartment,
-      nextNum
-    );
-    setSinaptikRun((prev) => ({
-      ...prev,
-      loadingQuestion: false,
-      currentQuestion: q,
-      secondsRemaining: 30
-    }));
-  }, [sinaptikRun, scoped.universityDepartment]);
+    try {
+      const q = await generateSinaptikQuestionAi(
+        area,
+        sinaptikRun.educationLevel,
+        scoped.universityDepartment,
+        nextNum,
+        localMember
+      );
+      setSinaptikRun((prev) => ({
+        ...prev,
+        loadingQuestion: false,
+        currentQuestion: q,
+        secondsRemaining: 30
+      }));
+    } catch (err) {
+      setSinaptikRun((prev) => ({
+        ...prev,
+        loadingQuestion: false,
+        paused: true
+      }));
+      setStatusBanner(err instanceof Error ? err.message : 'Sonraki Sinaptik sorusu alınırken Gemini API hatası oluştu.');
+    }
+  }, [sinaptikRun, scoped.universityDepartment, localMember]);
 
   const getSinaptikLeaderboard = useCallback(
     (level: EducationLevel, subject: string): SinaptikLeaderboardEntry[] => {
@@ -2045,8 +2100,9 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setChatMessages((prev) => [...prev, userMsg]);
       setChatLoading(true);
 
+      const historySnapshot = [...chatMessages, userMsg];
       try {
-        const reply = await generateChatReplyAi(chatRole, cleanPrompt);
+        const reply = await generateChatReplyAi(chatRole, cleanPrompt, historySnapshot, localMember);
         consumeGuestTrialOrPrompt('sohbet');
         setChatLoading(false);
         setChatMessages((prev) => [
@@ -2058,21 +2114,25 @@ export const KokizProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             roleTitle
           }
         ]);
-      } catch {
+      } catch (err) {
         setChatLoading(false);
+        const detail =
+          err instanceof Error && err.message.trim()
+            ? err.message
+            : 'Gemini API yanıtı alınamadı. API anahtarını veya bağlantını kontrol edip tekrar dene.';
         setChatMessages((prev) => [
           ...prev,
           {
             id: `err_${crypto.randomUUID().slice(0, 8)}`,
             isFromUser: false,
-            text: 'Bağlantı gecikmesi nedeniyle yanıt tamamlanamadı. Tekrar deneyebilirsin.',
+            text: detail,
             roleTitle,
             isError: true
           }
         ]);
       }
     },
-    [prefs.kvkkConsent, hasUsedGuestTrial, localMember, chatRole, consumeGuestTrialOrPrompt]
+    [prefs.kvkkConsent, hasUsedGuestTrial, localMember, chatRole, chatMessages, consumeGuestTrialOrPrompt]
   );
 
   const retryChatMessage = useCallback(

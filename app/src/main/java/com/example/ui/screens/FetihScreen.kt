@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -88,13 +89,16 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.audio.KokizSoundSynth
 import com.example.data.model.EducationLevel
 import com.example.data.model.GuestTrialFeature
@@ -193,79 +197,107 @@ fun SinaptikScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 18.dp)
             ) {
-                // Header card with brain preview badge
-                KokizCard(borderColor = colors.violet.copy(alpha = 0.4f)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            AccentTag(
-                                text = "SİNAPTİK BEYİN AĞI • SONSUZ MOD",
-                                accentColor = colors.cyanBright,
-                                containerColor = colors.cyanContainer
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = "Sinaptik",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = colors.inkPrimary
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Her doğru cevap beynine yeni bir sinir bağlantısı ekler. 3 canla başla, her 5 soruda +1 can kazan; yanlışlar Eksiklerim'e kaydedilir.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.inkSecondary
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
+                // Header card with dark-scrimmed vortex depth & brain preview badge
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color(0xFF080810),
+                    border = BorderStroke(1.dp, colors.violet.copy(alpha = 0.42f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Image(
+                            painter = painterResource(id = R.drawable.bg_kokiz_vortex),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.matchParentSize()
+                        )
                         Box(
                             modifier = Modifier
-                                .size(62.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(colors.violetContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Psychology,
-                                contentDescription = "Sinaptik beyin ağı simgesi",
-                                tint = colors.violetBright,
-                                modifier = Modifier.size(34.dp)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Segmented Tabs: Oyna vs Sıralama
-                    Surface(
-                        color = colors.obsidianDeep,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, colors.surfaceOutlineSubtle)
-                    ) {
-                        Row(
+                                .matchParentSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(Color(0xAD06060C), Color(0xF0050508))
+                                    )
+                                )
+                        )
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                .padding(20.dp)
                         ) {
-                            SinaptikTopTab(
-                                label = "Oyna",
-                                icon = Icons.Rounded.Hub,
-                                selected = setupTab == 0,
-                                testTag = "sinaptik_tab_play",
-                                onClick = { setupTab = 0 },
-                                modifier = Modifier.weight(1f)
-                            )
-                            SinaptikTopTab(
-                                label = "Sıralama (Ranking)",
-                                icon = Icons.Rounded.Leaderboard,
-                                selected = setupTab == 1,
-                                testTag = "sinaptik_tab_ranking",
-                                onClick = { setupTab = 1 },
-                                modifier = Modifier.weight(1f)
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Sinaptik Beyin Ağı • Sonsuz Mod",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color(0xFF7DD3FC)
+                                    )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = "Sinaptik",
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        color = Color(0xFFF8FAFC)
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "Her doğru cevap beynine yeni bir sinir bağlantısı ekler. 3 canla başla, her 5 soruda +1 can kazan; yanlışlar Eksiklerim'e kaydedilir.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = Color(0xFFD4D4E4)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(62.dp)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(colors.violet.copy(alpha = 0.22f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Psychology,
+                                        contentDescription = "Sinaptik beyin ağı simgesi",
+                                        tint = Color(0xFFC4B5FD),
+                                        modifier = Modifier.size(34.dp)
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            // Segmented Tabs: Oyna vs Sıralama
+                            Surface(
+                                color = Color(0xCC0B0B14),
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, Color(0x2EFFFFFF))
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    SinaptikTopTab(
+                                        label = "Oyna",
+                                        icon = Icons.Rounded.Hub,
+                                        selected = setupTab == 0,
+                                        testTag = "sinaptik_tab_play",
+                                        onClick = { setupTab = 0 },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    SinaptikTopTab(
+                                        label = "Sıralama (Ranking)",
+                                        icon = Icons.Rounded.Leaderboard,
+                                        selected = setupTab == 1,
+                                        testTag = "sinaptik_tab_ranking",
+                                        onClick = { setupTab = 1 },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
                         }
                     }
                 }

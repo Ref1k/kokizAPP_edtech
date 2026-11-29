@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, ArrowLeft, ArrowRight, FlaskConical, Zap } from 'lucide-react';
 import { KokizDestination, UserSubject } from '../types/kokiz';
+import figureArt from '../assets/kokiz_figure_art.jpg';
+import vortexArt from '../assets/kokiz_vortex_art.jpg';
 
 interface StarSpec {
   xFraction: number;
@@ -16,7 +18,6 @@ const INTRO_AREAS = [
     title: 'Akış ve Hızlı Tarama',
     subtitle: 'Soruları çözerken hatanın ardındaki kavram yanılgısını anında teşhis et ve adlandır.',
     accent: 'var(--violet-bright)',
-    container: 'var(--violet-container)',
     icon: <Activity size={21} />
   },
   {
@@ -24,7 +25,6 @@ const INTRO_AREAS = [
     subtitle:
       'Beni İkna Et, Nerede Koptun ve Düşünce Otopsisi modlarıyla çalış; kavramları 3 boyutlu incele.',
     accent: 'var(--cyan-bright)',
-    container: 'var(--cyan-container)',
     icon: <FlaskConical size={21} />
   },
   {
@@ -32,7 +32,6 @@ const INTRO_AREAS = [
     subtitle:
       '30 saniyelik pratik turlarla bilgini pekiştir; eksik başlıkları ve ders saatlerini tek yerden takip et.',
     accent: 'var(--amber-bright)',
-    container: 'var(--amber-container)',
     icon: <Zap size={21} />
   }
 ];
@@ -46,14 +45,25 @@ export const KokizLaunchWelcomeScreen: React.FC<{
 }> = ({ onFinishToHome }) => {
   // Stage 0: Hoş Geldiniz | Stage 1: kökiz Nedir & Öğrenme Alanları | Stage 2: Yıldızlı Hilal & Kaydırınca "Haydi başlayalım"
   const [stage, setStage] = useState<0 | 1 | 2>(0);
+  const [exiting, setExiting] = useState(false);
+
+  const handleComplete = () => {
+    if (exiting) return;
+    setExiting(true);
+    window.setTimeout(() => {
+      onFinishToHome();
+    }, 260);
+  };
 
   if (stage === 0) {
     return (
       <div
         style={{
+          position: 'relative',
           minHeight: '100vh',
           width: '100%',
           background: '#000000',
+          overflow: 'hidden',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -61,8 +71,43 @@ export const KokizLaunchWelcomeScreen: React.FC<{
         }}
         data-testid="launch_welcome_screen"
       >
+        {/* Subtle layered vortex depth fading seamlessly into pure black */}
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+            overflow: 'hidden'
+          }}
+        >
+          <img
+            src={vortexArt}
+            alt=""
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              opacity: 0.34,
+              transform: 'scale(1.08)',
+              animation: 'kokizVortexFloat 24s ease-in-out infinite alternate',
+              willChange: 'transform'
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background:
+                'radial-gradient(circle at 50% 45%, rgba(0,0,0,0.38) 0%, rgba(0,0,0,0.86) 62%, #000000 100%)'
+            }}
+          />
+        </div>
+
         <div
           style={{
+            position: 'relative',
+            zIndex: 1,
             width: '100%',
             maxWidth: 480,
             display: 'flex',
@@ -75,8 +120,8 @@ export const KokizLaunchWelcomeScreen: React.FC<{
           <h1
             className="font-wordmark"
             style={{
-              fontSize: 'clamp(36px, 7vw, 44px)',
-              lineHeight: '48px',
+              fontSize: 'clamp(38px, 7vw, 46px)',
+              lineHeight: '50px',
               fontWeight: 600,
               color: '#F8FAFC'
             }}
@@ -100,7 +145,7 @@ export const KokizLaunchWelcomeScreen: React.FC<{
               marginTop: 18,
               fontSize: 15,
               lineHeight: '25px',
-              color: '#A1A1B5'
+              color: '#B6B6C9'
             }}
             data-testid="launch_welcome_summary"
           >
@@ -126,17 +171,21 @@ export const KokizLaunchWelcomeScreen: React.FC<{
     return (
       <div
         style={{
+          position: 'relative',
           minHeight: '100vh',
           width: '100%',
           background: '#000000',
           display: 'flex',
           justifyContent: 'center',
-          padding: '28px 24px'
+          padding: '28px 24px',
+          overflow: 'hidden'
         }}
         data-testid="guided_onboarding_flow"
       >
         <div
           style={{
+            position: 'relative',
+            zIndex: 1,
             width: '100%',
             maxWidth: 580,
             display: 'flex',
@@ -147,31 +196,52 @@ export const KokizLaunchWelcomeScreen: React.FC<{
           }}
         >
           <div>
-            <h2
-              className="font-wordmark"
+            {/* Geometric figure depth showcase card */}
+            <div
+              className="kokiz-art-banner"
               style={{
-                fontSize: 'clamp(28px, 6vw, 34px)',
-                lineHeight: '40px',
-                fontWeight: 600,
-                color: '#F8FAFC'
+                height: 146,
+                marginBottom: 20,
+                borderColor: '#242432',
+                display: 'flex',
+                alignItems: 'flex-end',
+                padding: '18px 20px'
               }}
             >
-              kökiz ne işe yarar?
-            </h2>
+              <img
+                src={figureArt}
+                alt="kökiz akıl yürütme katmanı"
+                className="kokiz-art-banner-img"
+                style={{ objectPosition: 'center 26%', opacity: 0.72 }}
+              />
+              <div className="kokiz-art-banner-scrim" />
+              <div className="kokiz-art-banner-body">
+                <h2
+                  className="font-wordmark"
+                  style={{
+                    fontSize: 'clamp(26px, 5.5vw, 32px)',
+                    lineHeight: '38px',
+                    fontWeight: 600,
+                    color: '#F8FAFC'
+                  }}
+                >
+                  kökiz ne işe yarar?
+                </h2>
+              </div>
+            </div>
 
             <p
               style={{
-                marginTop: 12,
                 fontSize: 15,
                 lineHeight: '24px',
-                color: '#A1A1B5'
+                color: '#A8A8BD'
               }}
             >
               kökiz, yanlış cevabı yalnızca işaretlemek yerine hatanın kaynağındaki gizli varsayımı bulur,
               kavram yanılgısını adlandırır ve somut karşı örneklerle kalıcı olarak onarır.
             </p>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 22 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 20 }}>
               {INTRO_AREAS.map((area) => (
                 <div
                   key={area.title}
@@ -244,7 +314,17 @@ export const KokizLaunchWelcomeScreen: React.FC<{
     );
   }
 
-  return <StarryCrescentEntryStage onStartApp={onFinishToHome} />;
+  return (
+    <div
+      style={{
+        opacity: exiting ? 0 : 1,
+        transform: exiting ? 'scale(0.985)' : 'scale(1)',
+        transition: 'opacity 260ms cubic-bezier(0.22, 1, 0.36, 1), transform 260ms cubic-bezier(0.22, 1, 0.36, 1)'
+      }}
+    >
+      <StarryCrescentEntryStage onStartApp={handleComplete} />
+    </div>
+  );
 };
 
 const StarryCrescentEntryStage: React.FC<{ onStartApp: () => void }> = ({ onStartApp }) => {
@@ -254,7 +334,7 @@ const StarryCrescentEntryStage: React.FC<{ onStartApp: () => void }> = ({ onStar
   const [hasScrolledReveal, setHasScrolledReveal] = useState(false);
 
   const stars = useMemo<StarSpec[]>(() => {
-    return Array.from({ length: 76 }, (_, idx) => {
+    return Array.from({ length: 82 }, (_, idx) => {
       const h1 = ((idx * 73856093) ^ (idx * 19349663)) >>> 0;
       const h2 = ((idx * 83492791) ^ (idx * 297121507)) >>> 0;
       const h3 = ((idx * 49979687) ^ (idx * 15485863)) >>> 0;
@@ -262,7 +342,7 @@ const StarryCrescentEntryStage: React.FC<{ onStartApp: () => void }> = ({ onStar
         xFraction: (h1 % 1000) / 1000,
         yFraction: (h2 % 1000) / 1000,
         radius: 0.75 + (h3 % 13) / 10,
-        baseAlpha: 0.3 + (h1 % 45) / 100,
+        baseAlpha: 0.32 + (h1 % 48) / 100,
         phaseRad: (h2 % 628) / 100,
         speedFactor: idx % 3 === 0 ? 1.8 : 1.0
       };
@@ -333,16 +413,26 @@ const StarryCrescentEntryStage: React.FC<{ onStartApp: () => void }> = ({ onStar
     }
   };
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
+        setHasScrolledReveal(true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
     <div
       ref={scrollContainerRef}
       onScroll={(e) => {
-        if (e.currentTarget.scrollTop > 12) {
+        if (e.currentTarget.scrollTop > 10) {
           triggerReveal();
         }
       }}
       onWheel={(e) => {
-        if (Math.abs(e.deltaY) > 6) {
+        if (Math.abs(e.deltaY) > 4) {
           triggerReveal();
         }
       }}
@@ -352,7 +442,7 @@ const StarryCrescentEntryStage: React.FC<{ onStartApp: () => void }> = ({ onStar
       onTouchMove={(e) => {
         if (touchStartYRef.current !== null && e.touches[0]) {
           const delta = Math.abs(e.touches[0].clientY - touchStartYRef.current);
-          if (delta > 12) {
+          if (delta > 10) {
             triggerReveal();
           }
         }
@@ -362,7 +452,8 @@ const StarryCrescentEntryStage: React.FC<{ onStartApp: () => void }> = ({ onStar
         width: '100%',
         height: '100vh',
         overflowY: 'auto',
-        background: '#000000'
+        background: '#000000',
+        overscrollBehavior: 'contain'
       }}
       data-testid="starry_crescent_screen"
     >
@@ -461,6 +552,23 @@ const StarryCrescentEntryStage: React.FC<{ onStartApp: () => void }> = ({ onStar
             </h1>
           </div>
 
+          {/* Minimal scroll cue hairline before reveal (no text clutter or badges) */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              bottom: 34,
+              width: 1.5,
+              height: 30,
+              borderRadius: 999,
+              background: 'linear-gradient(180deg, rgba(255,255,255,0), rgba(255,255,255,0.72))',
+              opacity: hasScrolledReveal ? 0 : 1,
+              animation: hasScrolledReveal ? 'none' : 'kokizScrollCue 1.8s ease-in-out infinite',
+              transition: 'opacity 220ms ease',
+              pointerEvents: 'none'
+            }}
+          />
+
           {/* Scroll-revealed "Haydi başlayalım" button */}
           <div
             style={{
@@ -473,7 +581,8 @@ const StarryCrescentEntryStage: React.FC<{ onStartApp: () => void }> = ({ onStar
               opacity: hasScrolledReveal ? 1 : 0,
               transform: hasScrolledReveal ? 'translateY(0)' : 'translateY(18px)',
               pointerEvents: hasScrolledReveal ? 'auto' : 'none',
-              transition: 'opacity 360ms cubic-bezier(0.22, 1, 0.36, 1), transform 360ms cubic-bezier(0.22, 1, 0.36, 1)'
+              willChange: 'opacity, transform',
+              transition: 'opacity 340ms cubic-bezier(0.22, 1, 0.36, 1), transform 340ms cubic-bezier(0.22, 1, 0.36, 1)'
             }}
           >
             <button

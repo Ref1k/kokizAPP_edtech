@@ -12,9 +12,10 @@ import {
 } from 'lucide-react';
 import { useKokiz } from '../context/KokizContext';
 import { FAQ_ITEMS } from '../data/seedData';
-import { AccentTag } from '../components/KokizChrome';
 import { LegalSecurityCenterCard } from '../components/LegalSecurity';
 import { SubjectPieStatusCard } from '../components/SubjectStatus';
+import figureArt from '../assets/kokiz_figure_art.jpg';
+import vortexArt from '../assets/kokiz_vortex_art.jpg';
 
 const SectionHeading: React.FC<{ eyebrow: string; title: string }> = ({ eyebrow, title }) => (
   <div style={{ width: '100%' }}>
@@ -78,7 +79,9 @@ const FeatureToolCard: React.FC<{
         <span className="font-headline" style={{ fontSize: 18, fontWeight: 600, color: 'var(--ink-primary)' }}>
           {title}
         </span>
-        <AccentTag text={tag} accentColor={accentColor} containerColor={containerColor} />
+        <span className="font-headline" style={{ fontSize: 12, fontWeight: 600, color: accentColor }}>
+          {tag}
+        </span>
       </div>
       <p style={{ fontSize: 14, lineHeight: '21px', color: 'var(--ink-secondary)', marginTop: 8 }}>
         {description}
@@ -109,7 +112,6 @@ export const LandingPage: React.FC = () => {
     prefs,
     setKvkkConsent,
     openLegalDoc,
-    openAuthSheet,
     navigate
   } = useKokiz();
 
@@ -140,103 +142,107 @@ export const LandingPage: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
-      <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-        <div style={{ height: 22 }} />
-        <h1
-          className="font-wordmark"
+      {/* Layered Hero Showcase — direct, modern web experience with zero auth gate */}
+      <div
+        className="kokiz-art-banner"
+        style={{
+          width: '100%',
+          padding: '32px 24px 26px',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          borderColor: 'color-mix(in srgb, var(--violet) 32%, transparent)'
+        }}
+      >
+        <img
+          src={vortexArt}
+          alt=""
+          aria-hidden="true"
+          className="kokiz-art-banner-img"
+          style={{ opacity: 0.65 }}
+        />
+        <div
+          className="kokiz-art-banner-scrim"
           style={{
-            fontSize: 56,
-            lineHeight: '62px',
-            fontWeight: 600,
-            letterSpacing: '-1.2px',
-            color: 'var(--ink-primary)',
-            textAlign: 'center'
+            background:
+              'linear-gradient(180deg, rgba(6,6,14,0.36) 0%, rgba(7,7,14,0.74) 52%, rgba(8,8,14,0.94) 100%)'
           }}
-          data-testid="hero_title_kokiz"
-        >
-          kökiz
-        </h1>
+        />
 
-        <p
+        <div
+          className="kokiz-art-banner-body"
           style={{
-            marginTop: 18,
-            fontSize: 15,
-            lineHeight: '24px',
-            color: 'var(--ink-secondary)',
-            textAlign: 'center',
-            padding: '0 8px'
-          }}
-        >
-          kökiz, yanlış cevabın yalnızca sonucuna değil, ardındaki düşünme kırılmasına odaklanan
-          kişisel öğrenme rehberidir. Kavram yanılgını adlandırır, somut karşı örneklerle açıklar ve
-          sana özel adımlarla kalıcı biçimde onarır.
-        </p>
-
-        <button
-          type="button"
-          onClick={() => navigate('akis')}
-          className="kokiz-btn kokiz-btn-primary kokiz-btn-lg"
-          style={{ width: '100%', height: 56, marginTop: 30 }}
-          data-testid="hero_cta_basla"
-        >
-          <span>Hadi Başlayalım</span>
-          <ArrowRight size={20} />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate('profil')}
-          className="kokiz-card kokiz-clickable-card"
-          style={{
-            marginTop: 12,
-            padding: '12px 16px',
-            borderRadius: 16,
-            minHeight: 48,
+            width: '100%',
             display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: 14,
-            fontWeight: 600,
-            color: 'var(--ink-secondary)'
+            flexDirection: 'column',
+            alignItems: 'center'
           }}
-          data-testid="hero_cta_profil"
         >
-          Profilim, Ders Durumu ve Çalışma Programı
-        </button>
+          <h1
+            className="font-wordmark"
+            style={{
+              fontSize: 56,
+              lineHeight: '62px',
+              fontWeight: 600,
+              letterSpacing: '-1.2px',
+              color: '#F8FAFC',
+              textAlign: 'center',
+              textShadow: '0 4px 20px rgba(0, 0, 0, 0.7)'
+            }}
+            data-testid="hero_title_kokiz"
+          >
+            kökiz
+          </h1>
 
-        <div className="kokiz-grid-2" style={{ width: '100%', marginTop: 12 }}>
+          <p
+            style={{
+              marginTop: 14,
+              fontSize: 15,
+              lineHeight: '24px',
+              color: '#D7D8E5',
+              textAlign: 'center',
+              padding: '0 6px'
+            }}
+          >
+            kökiz, yanlış cevabın yalnızca sonucuna değil, ardındaki düşünme kırılmasına odaklanan
+            kişisel öğrenme rehberidir. Kavram yanılgını adlandırır, somut karşı örneklerle açıklar ve
+            sana özel adımlarla kalıcı biçimde onarır.
+          </p>
+
           <button
             type="button"
-            onClick={() => openAuthSheet('register')}
-            className="kokiz-btn kokiz-btn-primary"
-            data-testid="home_sign_up_button"
+            onClick={() => navigate('akis')}
+            className="kokiz-btn kokiz-btn-primary kokiz-btn-lg"
+            style={{ width: '100%', height: 56, marginTop: 24 }}
+            data-testid="hero_cta_basla"
           >
-            Üye Ol
+            <span>Hadi Başlayalım</span>
+            <ArrowRight size={20} />
           </button>
+
           <button
             type="button"
-            onClick={() => openAuthSheet('login')}
+            onClick={() => navigate('profil')}
             className="kokiz-btn kokiz-btn-outline"
-            data-testid="home_sign_in_button"
+            style={{
+              width: '100%',
+              marginTop: 10,
+              minHeight: 48,
+              borderRadius: 16,
+              background: 'rgba(12, 12, 18, 0.72)',
+              borderColor: 'rgba(255, 255, 255, 0.16)',
+              color: '#E6E7F2'
+            }}
+            data-testid="hero_cta_profil"
           >
-            Giriş Yap
+            Profilim, Ders Durumu ve Çalışma Programı
           </button>
         </div>
+      </div>
 
-        <p
-          style={{
-            marginTop: 14,
-            fontSize: 12,
-            color: 'var(--ink-tertiary)',
-            textAlign: 'center'
-          }}
-          data-testid="hero_welcome_greeting"
-        >
-          Misafir olarak her aracı 1 kez ücretsiz dene • Ücretsiz üyelikle sınırsız devam et
-        </p>
+      <div style={{ height: 32 }} />
 
-        <div style={{ height: 32 }} />
-
+      <div style={{ width: '100%' }}>
         <SectionHeading eyebrow="Status Bar • Çalışma Saatleri" title="Ders Bazlı Durumun" />
         <div style={{ height: 14 }} />
         <SubjectPieStatusCard
@@ -246,7 +252,46 @@ export const LandingPage: React.FC = () => {
         />
       </div>
 
-      <div style={{ height: 40 }} />
+      <div style={{ height: 36 }} />
+
+      {/* Geometric illustration showcase linking into kökiz Lab */}
+      <button
+        type="button"
+        onClick={() => navigate('kokiz_lab')}
+        className="kokiz-art-banner kokiz-clickable-card"
+        style={{
+          width: '100%',
+          height: 158,
+          padding: '20px 22px',
+          display: 'flex',
+          alignItems: 'flex-end',
+          borderColor: 'color-mix(in srgb, var(--cyan) 32%, transparent)'
+        }}
+      >
+        <img
+          src={figureArt}
+          alt="kökiz Lab düşünce analizi görseli"
+          className="kokiz-art-banner-img"
+          style={{ objectPosition: 'center 28%', opacity: 0.78 }}
+        />
+        <div className="kokiz-art-banner-scrim" />
+        <div
+          className="kokiz-art-banner-body"
+          style={{ width: '100%', display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}
+        >
+          <div>
+            <div className="font-headline" style={{ fontSize: 12, fontWeight: 600, color: '#7DD3FC' }}>
+              Derin Zihin Haritası
+            </div>
+            <div className="font-headline" style={{ fontSize: 20, fontWeight: 700, color: '#F8FAFC', marginTop: 2 }}>
+              kökiz Lab ile Akıl Yürütmeni Çözümle
+            </div>
+          </div>
+          <ArrowRight size={20} style={{ color: '#7DD3FC', flexShrink: 0 }} />
+        </div>
+      </button>
+
+      <div style={{ height: 36 }} />
 
       {/* Learning Studio */}
       <div style={{ width: '100%' }}>

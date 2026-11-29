@@ -4,6 +4,7 @@ import android.graphics.Paint
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -60,10 +61,13 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.model.Dynamic3DSceneSpec
 import com.example.data.model.Scene3DArchetype
 import com.example.data.model.Scene3DPrimitive
@@ -170,6 +174,13 @@ fun Scene3DScreen(
             .fillMaxSize()
             .testTag("scene_3d_viewport")
     ) {
+        Image(
+            painter = painterResource(id = R.drawable.bg_kokiz_vortex),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alpha = 0.24f,
+            modifier = Modifier.fillMaxSize()
+        )
         // Full-bleed Interactive 3D Viewport Canvas
         Canvas(
             modifier = Modifier
@@ -187,9 +198,9 @@ fun Scene3DScreen(
             drawRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF060811),
-                        Color(0xFF0D1426),
-                        Color(0xFF050508)
+                        Color(0xCC060811),
+                        Color(0xB80D1426),
+                        Color(0xDE050508)
                     )
                 )
             )

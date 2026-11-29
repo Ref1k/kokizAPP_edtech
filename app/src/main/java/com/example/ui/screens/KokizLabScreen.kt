@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -46,12 +48,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.DemoSeedData
 import com.example.data.model.AiUiState
 import com.example.data.model.GuestTrialFeature
@@ -104,23 +111,55 @@ fun KokizLabScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 20.dp)
         ) {
-            AccentTag(
-                text = "kökiz Lab • Anonim Bilişsel Analiz",
-                accentColor = colors.cyanBright,
-                containerColor = colors.cyanContainer
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Akıl Yürütme Laboratuvarı",
-                style = MaterialTheme.typography.headlineMedium,
-                color = colors.inkPrimary
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "Üç teşhis aracından birini seç ve çalışmak istediğin konuyu yaz; Gemini senaryoyu tam olarak senin seçtiğin konuya göre oluştursun.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.inkSecondary
-            )
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = Color(0xFF080810),
+                border = BorderStroke(1.dp, colors.violet.copy(alpha = 0.34f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 148.dp)
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Image(
+                        painter = painterResource(id = R.drawable.art_kokiz_geometric_figure),
+                        contentDescription = "kökiz Lab akıl yürütme görseli",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(Color(0x5206060C), Color(0xED050508))
+                                )
+                            )
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp)
+                    ) {
+                        Text(
+                            text = "kökiz Lab • Anonim Bilişsel Analiz",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color(0xFF7DD3FC)
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Akıl Yürütme Laboratuvarı",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = Color(0xFFF8FAFC)
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Üç teşhis aracından birini seç ve çalışmak istediğin konuyu yaz; senaryo tam olarak senin seçtiğin konuya göre oluşturulsun.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xFFD6D6E6)
+                        )
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 

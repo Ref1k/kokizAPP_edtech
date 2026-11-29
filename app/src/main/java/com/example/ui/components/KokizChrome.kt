@@ -90,6 +90,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -110,6 +111,7 @@ import com.example.data.model.KokizThemeMode
 import com.example.data.model.LegalDocumentType
 import com.example.ui.theme.KokizThemeTokens
 import com.example.ui.theme.KokizWordmarkFontFamily
+import com.google.firebase.FirebaseApp
 
 @Composable
 fun KokizBackdrop(
@@ -118,6 +120,11 @@ fun KokizBackdrop(
 ) {
     val colors = KokizThemeTokens.colors
     val isPureBlack = colors.themeMode == KokizThemeMode.PURE_BLACK
+    val vortexAlpha = when (colors.themeMode) {
+        KokizThemeMode.PURE_BLACK -> 0.14f
+        KokizThemeMode.WARM_LINEN -> 0.045f
+        KokizThemeMode.LIGHT -> 0.035f
+    }
     val violetGlowAlpha = when (colors.themeMode) {
         KokizThemeMode.PURE_BLACK -> 0.05f
         KokizThemeMode.WARM_LINEN -> 0.06f
@@ -178,6 +185,13 @@ fun KokizBackdrop(
                 )
             }
     ) {
+        Image(
+            painter = painterResource(id = R.drawable.bg_kokiz_vortex),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alpha = vortexAlpha,
+            modifier = Modifier.fillMaxSize()
+        )
         content()
     }
 }
@@ -634,6 +648,13 @@ fun KokizAuthSheet(
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var kvkkChecked by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val isGoogleSignInReady = remember(context) {
+        runCatching {
+            FirebaseApp.getApps(context).isNotEmpty() &&
+                context.getString(R.string.default_web_client_id).isNotBlank()
+        }.getOrDefault(false)
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -744,7 +765,7 @@ fun KokizAuthSheet(
                     Text("Profil, Ders Durumu ve Programı Aç", color = colors.inkPrimary)
                 }
 
-                if (localMember != null && !isCloudSynced) {
+                if (localMember != null && !isCloudSynced && isGoogleSignInReady) {
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
                         onClick = onGoogleSignIn,
@@ -1229,44 +1250,46 @@ fun KokizAuthSheet(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                if (isGoogleSignInReady) {
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    HorizontalDivider(
-                        modifier = Modifier.weight(1f),
-                        color = colors.surfaceOutlineSubtle
-                    )
-                    Text(
-                        text = "veya",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.inkTertiary,
-                        modifier = Modifier.padding(horizontal = 12.dp)
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.weight(1f),
-                        color = colors.surfaceOutlineSubtle
-                    )
-                }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        HorizontalDivider(
+                            modifier = Modifier.weight(1f),
+                            color = colors.surfaceOutlineSubtle
+                        )
+                        Text(
+                            text = "veya",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.inkTertiary,
+                            modifier = Modifier.padding(horizontal = 12.dp)
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier.weight(1f),
+                            color = colors.surfaceOutlineSubtle
+                        )
+                    }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                OutlinedButton(
-                    onClick = onGoogleSignIn,
-                    enabled = !isLoading,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, colors.surfaceOutline),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("google_sign_in_button")
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_google_continue),
-                        color = colors.inkPrimary
-                    )
+                    OutlinedButton(
+                        onClick = onGoogleSignIn,
+                        enabled = !isLoading,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, colors.surfaceOutline),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("google_sign_in_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_google_continue),
+                            color = colors.inkPrimary
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))

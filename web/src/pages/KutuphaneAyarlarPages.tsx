@@ -21,6 +21,7 @@ import { useKokiz } from '../context/KokizContext';
 import { FAQ_ITEMS, LIBRARY_ENTRIES, UNIVERSITY_DEPARTMENT_PRESETS } from '../data/seedData';
 import {
   clearSessionGeminiApiKey,
+  getAiRuntimeStatus,
   getMaskedSessionGeminiApiKey,
   hasSessionGeminiApiKey,
   setSessionGeminiApiKey
@@ -107,11 +108,9 @@ export const KutuphanePage: React.FC = () => {
         return (
           <div key={entry.id} className="kokiz-card" style={{ padding: 18 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <AccentTag
-                text={`${entry.subject.toUpperCase()} • ${entry.topic}`}
-                accentColor="var(--cyan-bright)"
-                containerColor="var(--cyan-container)"
-              />
+              <span className="font-headline" style={{ fontSize: 12, fontWeight: 600, color: 'var(--cyan-bright)' }}>
+                {entry.subject} • {entry.topic}
+              </span>
               <button
                 type="button"
                 className="kokiz-icon-btn"
@@ -264,6 +263,7 @@ export const AyarlarPage: React.FC = () => {
   const [showSessionKey, setShowSessionKey] = useState(false);
   const [sessionKeyActive, setSessionKeyActive] = useState(() => hasSessionGeminiApiKey());
   const [maskedSessionKey, setMaskedSessionKey] = useState(() => getMaskedSessionGeminiApiKey());
+  const aiStatus = getAiRuntimeStatus();
 
   const handleSaveSessionKey = () => {
     const saved = setSessionGeminiApiKey(sessionKeyInput);
@@ -273,7 +273,7 @@ export const AyarlarPage: React.FC = () => {
       setSessionKeyInput('');
       showBanner('Gemini API anahtarı yalnızca bu tarayıcı oturumuna (sessionStorage) kaydedildi.');
     } else {
-      showBanner('Geçerli bir Gemini API anahtarı girilmedi; Misafir / Demo Modu aktif.');
+      showBanner('Geçerli bir Gemini API anahtarı girilmedi.');
     }
   };
 
@@ -282,7 +282,12 @@ export const AyarlarPage: React.FC = () => {
     setSessionKeyActive(false);
     setMaskedSessionKey('');
     setSessionKeyInput('');
-    showBanner('Oturumdaki Gemini API anahtarı temizlendi; Misafir / Demo Modu aktif.');
+    const nextStatus = getAiRuntimeStatus();
+    showBanner(
+      nextStatus.hasLiveAi
+        ? `Oturum anahtarı temizlendi; ${nextStatus.label} ile devam ediliyor.`
+        : 'Oturumdaki Gemini API anahtarı temizlendi; Misafir / Demo Modu aktif.'
+    );
   };
 
   const themeOptions: { mode: KokizThemeMode; icon: React.ReactNode }[] = [
@@ -497,14 +502,14 @@ export const AyarlarPage: React.FC = () => {
             </div>
           </div>
           <AccentTag
-            text={sessionKeyActive ? 'OTURUM AKTİF' : 'DEMO MODU'}
-            accentColor={sessionKeyActive ? 'var(--success)' : 'var(--cyan-bright)'}
-            containerColor={sessionKeyActive ? 'var(--success-container)' : 'var(--cyan-container)'}
+            text={aiStatus.label}
+            accentColor={aiStatus.hasLiveAi ? 'var(--success)' : 'var(--cyan-bright)'}
+            containerColor={aiStatus.hasLiveAi ? 'var(--success-container)' : 'var(--cyan-container)'}
           />
         </div>
 
         <p style={{ fontSize: 12.5, color: 'var(--ink-secondary)', marginTop: 6, lineHeight: '18px' }}>
-          Herhangi bir API anahtarı veya .env girmeden tüm modülleri hazır örnek verilerle Misafir / Demo Modunda kullanabilirsin. İstersen kendi Gemini API anahtarını ekleyebilirsin; anahtar sunucuya gönderilmez, yalnızca bu tarayıcı sekmesindeki yerel oturumda (sessionStorage) tutulur.
+          Herhangi bir anahtar girmeden tüm modülleri yerel ve örnek verilerle kesintisiz kullanabilirsin. İstersen kendi Gemini API anahtarını ekleyebilirsin (yalnızca bu tarayıcı sekmesindeki sessionStorage içinde tutulur).
         </p>
 
         {sessionKeyActive && (

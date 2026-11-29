@@ -221,7 +221,9 @@ const KokizAppShell: React.FC = () => {
             </div>
           )}
 
-          {renderPage()}
+          <div key={destination} className="kokiz-page-enter">
+            {renderPage()}
+          </div>
         </main>
       </div>
 
