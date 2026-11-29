@@ -43,6 +43,23 @@ import {
 import { AiTransparencyBadge } from './LegalSecurity';
 import { ProfileAvatarCircle } from './SubjectStatus';
 import vortexArt from '../assets/kokiz_vortex_art.jpg';
+import milkwayGif from '../assets/milkwayy.gif';
+import kokizWordmarkPng from '../assets/kökizyazısı.png';
+
+export const KokizWordmarkImg: React.FC<{
+  height?: number;
+  testId?: string;
+  className?: string;
+}> = ({ height = 44, testId, className = '' }) => (
+  <span className={`kokiz-wordmark-wrap ${className}`} data-testid={testId}>
+    <img
+      src={kokizWordmarkPng}
+      alt="kökiz"
+      className="kokiz-wordmark-img"
+      style={{ height }}
+    />
+  </span>
+);
 
 export const AccentTag: React.FC<{
   text: string;
@@ -66,6 +83,7 @@ export const AiDisclaimerStrip: React.FC = () => <AiTransparencyBadge compact />
 export const KokizBackdrop: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className="kokiz-backdrop">
     <div className="kokiz-depth-layer" aria-hidden="true">
+      <img src={milkwayGif} alt="" className="kokiz-gif-backdrop-img" />
       <img src={vortexArt} alt="" className="kokiz-depth-vortex-img" />
       <div className="kokiz-depth-scrim" />
     </div>
@@ -121,20 +139,41 @@ export const KokizTopBar: React.FC<{
             <Menu size={22} />
           </button>
 
-          <span
-            className={currentDestination === 'ana_menu' ? 'font-wordmark' : 'font-headline'}
+          <div
             style={{
-              fontSize: 18,
-              lineHeight: '24px',
-              fontWeight: 600,
-              color: 'var(--ink-primary)',
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis'
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              minWidth: 0,
+              overflow: 'hidden'
             }}
           >
-            {currentDestination === 'ana_menu' ? 'kökiz' : DESTINATION_LABELS[currentDestination]}
-          </span>
+            <KokizWordmarkImg height={currentDestination === 'ana_menu' ? 25 : 20} />
+            {currentDestination !== 'ana_menu' && (
+              <>
+                <span
+                  className="font-mono"
+                  style={{ color: 'var(--ink-tertiary)', fontSize: 14, flexShrink: 0 }}
+                >
+                  /
+                </span>
+                <span
+                  className="font-headline"
+                  style={{
+                    fontSize: 15,
+                    lineHeight: '22px',
+                    fontWeight: 600,
+                    color: 'var(--ink-primary)',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis'
+                  }}
+                >
+                  {DESTINATION_LABELS[currentDestination]}
+                </span>
+              </>
+            )}
+          </div>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
@@ -160,11 +199,11 @@ export const KokizTopBar: React.FC<{
                 gap: 6,
                 minHeight: 40,
                 padding: '4px 10px',
-                borderRadius: 22,
+                borderRadius: 8,
                 border: '1px solid color-mix(in srgb, var(--cyan) 45%, transparent)',
                 background: 'transparent',
                 color: 'var(--cyan-bright)',
-                fontFamily: 'Nunito, sans-serif',
+                fontFamily: 'Plus Jakarta Sans, sans-serif',
                 fontSize: 13,
                 fontWeight: 600,
                 cursor: 'pointer'
@@ -293,37 +332,13 @@ export const KokizDrawerSheet: React.FC<{
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-            <div
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 14,
-                background: 'var(--violet-container)',
-                border: '1px solid color-mix(in srgb, var(--violet) 28%, transparent)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexShrink: 0
-              }}
-            >
-              <span
-                className="font-wordmark"
-                style={{ fontSize: 20, fontWeight: 700, color: 'var(--violet-bright)' }}
-              >
-                k
-              </span>
-            </div>
             <div style={{ minWidth: 0 }}>
+              <KokizWordmarkImg height={28} />
               <div
-                className="font-wordmark"
-                style={{ fontSize: 19, fontWeight: 600, color: 'var(--ink-primary)' }}
-              >
-                kökiz
-              </div>
-              <div
-                className="font-headline"
+                className="kokiz-eyebrow"
                 style={{
-                  fontSize: 11.5,
+                  fontSize: 10,
+                  marginTop: 4,
                   color: isSignedIn ? 'var(--cyan-bright)' : 'var(--amber-bright)',
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
@@ -376,13 +391,13 @@ export const KokizDrawerSheet: React.FC<{
                 </span>
                 {item.id === 'eksiklerim' && activeGapCount > 0 && (
                   <span
-                    className="font-headline"
+                    className="font-mono"
                     style={{
                       background: 'var(--amber-container)',
                       color: 'var(--amber-bright)',
-                      borderRadius: 10,
-                      padding: '2px 8px',
-                      fontSize: 11.5,
+                      borderRadius: 6,
+                      padding: '2px 7px',
+                      fontSize: 11,
                       fontWeight: 600
                     }}
                   >
@@ -398,7 +413,7 @@ export const KokizDrawerSheet: React.FC<{
 
         <div
           className="kokiz-card"
-          style={{ padding: 16, borderRadius: 18 }}
+          style={{ padding: 14, borderRadius: 10 }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Shield size={18} style={{ color: 'var(--cyan-bright)' }} />
@@ -525,9 +540,18 @@ export const KokizAuthSheet: React.FC<{
                 size={52}
               />
               <div>
-                <h2 style={{ fontSize: 19, fontWeight: 600, color: 'var(--ink-primary)' }}>
-                  {localMember ? `${localMember.firstName} ${localMember.lastName}` : 'kökiz Bulut Üyesi'}
-                </h2>
+                {localMember ? (
+                  <h2 style={{ fontSize: 19, fontWeight: 600, color: 'var(--ink-primary)' }}>
+                    {localMember.firstName} {localMember.lastName}
+                  </h2>
+                ) : (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <KokizWordmarkImg height={20} />
+                    <h2 style={{ fontSize: 18, fontWeight: 600, color: 'var(--ink-primary)' }}>
+                      Bulut Üyesi
+                    </h2>
+                  </div>
+                )}
                 {localMember && (
                   <>
                     <div className="font-headline" style={{ fontSize: 12, color: 'var(--cyan-bright)', marginTop: 2 }}>
@@ -546,7 +570,7 @@ export const KokizAuthSheet: React.FC<{
               </div>
             </div>
 
-            <div className="kokiz-card" style={{ marginTop: 16, padding: 16, borderRadius: 16 }}>
+            <div className="kokiz-card" style={{ marginTop: 16, padding: 16, borderRadius: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <ShieldCheck size={18} style={{ color: 'var(--success)' }} />
                 <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-primary)' }}>
@@ -607,9 +631,9 @@ export const KokizAuthSheet: React.FC<{
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div
                 style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 14,
+                  width: 42,
+                  height: 42,
+                  borderRadius: 8,
                   background: 'var(--violet-container)',
                   color: 'var(--violet-bright)',
                   display: 'flex',
@@ -618,13 +642,22 @@ export const KokizAuthSheet: React.FC<{
                   flexShrink: 0
                 }}
               >
-                {activeTab === 'register' ? <UserPlus size={22} /> : <LogIn size={22} />}
+                {activeTab === 'register' ? <UserPlus size={20} /> : <LogIn size={20} />}
               </div>
               <div>
-                <h2 style={{ fontSize: 19, fontWeight: 600, color: 'var(--ink-primary)' }}>
-                  {activeTab === 'register' ? "kökiz'e Ücretsiz Katıl" : 'Hesabına Giriş Yap'}
-                </h2>
-                <div className="font-headline" style={{ fontSize: 11.5, color: 'var(--cyan-bright)' }}>
+                {activeTab === 'register' ? (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <KokizWordmarkImg height={20} />
+                    <h2 style={{ fontSize: 18, fontWeight: 600, color: 'var(--ink-primary)' }}>
+                      &apos;e Ücretsiz Katıl
+                    </h2>
+                  </div>
+                ) : (
+                  <h2 style={{ fontSize: 19, fontWeight: 600, color: 'var(--ink-primary)' }}>
+                    Hesabına Giriş Yap
+                  </h2>
+                )}
+                <div className="font-mono" style={{ fontSize: 11, color: 'var(--cyan-bright)', marginTop: 2 }}>
                   Sınırsız öğrenme • Anonim yapay zekâ koruması
                 </div>
               </div>

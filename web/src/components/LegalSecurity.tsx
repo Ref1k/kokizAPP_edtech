@@ -43,7 +43,7 @@ export const AiTransparencyBadge: React.FC<{ compact?: boolean }> = ({ compact =
       width: '100%',
       background: 'color-mix(in srgb, var(--amber-container) 55%, transparent)',
       border: '1px solid color-mix(in srgb, var(--amber) 34%, transparent)',
-      borderRadius: 16,
+      borderRadius: 10,
       padding: compact ? '11px 14px' : '14px 16px',
       display: 'flex',
       alignItems: 'flex-start',

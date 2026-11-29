@@ -103,8 +103,10 @@ import com.example.data.model.LegalDocumentType
 import com.example.data.model.UserSubject
 import com.example.ui.components.AccentTag
 import com.example.ui.components.KokizCard
+import com.example.ui.components.KokizWordmarkLogo
 import com.example.ui.components.LegalSecurityCenterCard
 import com.example.ui.components.SubjectPieStatusCard
+import com.example.ui.theme.KokizMonoFontFamily
 import com.example.ui.theme.KokizThemeTokens
 import com.example.ui.theme.KokizWordmarkFontFamily
 import kotlin.math.PI
@@ -122,6 +124,8 @@ private data class StarSpec(
 )
 
 private data class IntroAreaSummary(
+    val code: String,
+    val hasBrandPrefix: Boolean,
     val title: String,
     val subtitle: String,
     val icon: ImageVector,
@@ -238,13 +242,29 @@ private fun PureBlackWelcomeStage(
                 .offset { IntOffset(0, contentOffset.roundToInt()) }
                 .alpha(contentAlpha)
         ) {
+            KokizWordmarkLogo(height = 54.dp)
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = "KAVRAM YANILGISI LABORATUVARI",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = KokizMonoFontFamily,
+                    letterSpacing = 1.6.sp
+                ),
+                color = Color(0xFF7DD3FC),
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
             Text(
                 text = "Hoş geldiniz",
                 style = MaterialTheme.typography.displayMedium.copy(
                     fontFamily = KokizWordmarkFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 40.sp,
-                    lineHeight = 48.sp
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 36.sp,
+                    lineHeight = 42.sp
                 ),
                 color = Color(0xFFF8FAFC),
                 textAlign = TextAlign.Center,
@@ -265,21 +285,21 @@ private fun PureBlackWelcomeStage(
                     )
             )
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Text(
                 text = "kökiz öğrenme alanına adım at.",
                 style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 25.sp),
-                color = Color(0xFFA1A1B5),
+                color = Color(0xFFC7C9DA),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.testTag("launch_welcome_summary")
             )
 
-            Spacer(modifier = Modifier.height(38.dp))
+            Spacer(modifier = Modifier.height(34.dp))
 
             Button(
                 onClick = onContinue,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.violet,
                     contentColor = Color.White
@@ -287,7 +307,7 @@ private fun PureBlackWelcomeStage(
                 contentPadding = PaddingValues(horizontal = 28.dp, vertical = 16.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .height(54.dp)
                     .testTag("launch_welcome_cta")
             ) {
                 Text(
@@ -316,18 +336,24 @@ private fun KokizOverviewIntroStage(
     val practiceAreas = remember(colors) {
         listOf(
             IntroAreaSummary(
+                code = "01",
+                hasBrandPrefix = false,
                 title = "Akış ve Hızlı Tarama",
                 subtitle = "Soruları çözerken hatanın ardındaki kavram yanılgısını anında teşhis et ve adlandır.",
                 icon = Icons.Rounded.Timeline,
                 accent = colors.violetBright
             ),
             IntroAreaSummary(
-                title = "kökiz Lab ve 3D Lab",
+                code = "02",
+                hasBrandPrefix = true,
+                title = "Lab ve 3D Lab",
                 subtitle = "Beni İkna Et, Nerede Koptun ve Düşünce Otopsisi modlarıyla çalış; kavramları 3 boyutlu incele.",
                 icon = Icons.Rounded.Science,
                 accent = colors.cyanBright
             ),
             IntroAreaSummary(
+                code = "03",
+                hasBrandPrefix = false,
                 title = "Sinaptik, Eksiklerim ve Derslerim",
                 subtitle = "30 saniyelik pratik turlarla bilgini pekiştir; eksik başlıkları ve ders saatlerini tek yerden takip et.",
                 icon = Icons.Rounded.Bolt,
@@ -355,12 +381,12 @@ private fun KokizOverviewIntroStage(
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = Color(0xFF09090E),
-                    border = BorderStroke(1.dp, Color(0xFF28283A)),
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFF060608),
+                    border = BorderStroke(1.dp, Color(0xFF242432)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(146.dp)
+                        .height(148.dp)
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         Image(
@@ -374,23 +400,31 @@ private fun KokizOverviewIntroStage(
                                 .fillMaxSize()
                                 .background(
                                     Brush.verticalGradient(
-                                        colors = listOf(Color(0x38000000), Color(0xEC050508))
+                                        colors = listOf(Color(0x42000000), Color(0xEE050508))
                                     )
                                 )
                         )
-                        Text(
-                            text = "kökiz ne işe yarar?",
-                            style = MaterialTheme.typography.displayMedium.copy(
-                                fontFamily = KokizWordmarkFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 30.sp,
-                                lineHeight = 36.sp
-                            ),
-                            color = Color(0xFFF8FAFC),
+                        Column(
                             modifier = Modifier
                                 .align(Alignment.BottomStart)
                                 .padding(horizontal = 20.dp, vertical = 18.dp)
-                        )
+                        ) {
+                            Text(
+                                text = "ÇALIŞMA MANTIĞI",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = KokizMonoFontFamily),
+                                color = Color(0xFF7DD3FC)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                KokizWordmarkLogo(height = 30.dp)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "ne işe yarar?",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = Color(0xFFF8FAFC)
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -399,29 +433,35 @@ private fun KokizOverviewIntroStage(
                 Text(
                     text = "kökiz, yanlış cevabı yalnızca işaretlemek yerine hatanın kaynağındaki gizli varsayımı bulur, kavram yanılgısını adlandırır ve somut karşı örneklerle kalıcı olarak onarır.",
                     style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
-                    color = Color(0xFFA1A1B5)
+                    color = Color(0xFFD4D6E4)
                 )
 
-                Spacer(modifier = Modifier.height(22.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    practiceAreas.forEach { area ->
-                        Surface(
-                            color = Color(0xFF0C0C10),
-                            shape = RoundedCornerShape(18.dp),
-                            border = BorderStroke(1.dp, Color(0xFF22222C)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
+                Surface(
+                    color = Color(0xFF09090D),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, Color(0xFF1E1E26)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        practiceAreas.forEachIndexed { idx, area ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.Top
+                                    .padding(horizontal = 16.dp, vertical = 15.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Text(
+                                    text = area.code,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = KokizMonoFontFamily),
+                                    color = Color(0xFF8E8EA0),
+                                    modifier = Modifier.width(26.dp)
+                                )
                                 Box(
                                     modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .size(34.dp)
+                                        .clip(RoundedCornerShape(8.dp))
                                         .background(area.accent.copy(alpha = 0.14f)),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -429,23 +469,32 @@ private fun KokizOverviewIntroStage(
                                         imageVector = area.icon,
                                         contentDescription = null,
                                         tint = area.accent,
-                                        modifier = Modifier.size(21.dp)
+                                        modifier = Modifier.size(19.dp)
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(14.dp))
+                                Spacer(modifier = Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = area.title,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = Color(0xFFF8FAFC)
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        if (area.hasBrandPrefix) {
+                                            KokizWordmarkLogo(height = 15.dp)
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                        }
+                                        Text(
+                                            text = area.title,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = Color(0xFFF8FAFC)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(3.dp))
                                     Text(
                                         text = area.subtitle,
-                                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
-                                        color = Color(0xFFA1A1B5)
+                                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 19.sp),
+                                        color = Color(0xFFA9ACC0)
                                     )
                                 }
+                            }
+                            if (idx < practiceAreas.lastIndex) {
+                                HorizontalDivider(color = Color(0xFF1E1E26))
                             }
                         }
                     }
@@ -461,10 +510,10 @@ private fun KokizOverviewIntroStage(
             ) {
                 OutlinedButton(
                     onClick = onBack,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(8.dp),
                     border = BorderStroke(1.dp, Color(0xFF2E2E3A)),
                     modifier = Modifier
-                        .height(54.dp)
+                        .height(52.dp)
                         .testTag("onboarding_prev_button")
                 ) {
                     Icon(
@@ -479,14 +528,14 @@ private fun KokizOverviewIntroStage(
 
                 Button(
                     onClick = onContinue,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.violet,
                         contentColor = Color.White
                     ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(54.dp)
+                        .height(52.dp)
                         .testTag("intro_continue_cta")
                 ) {
                     Text(
@@ -623,29 +672,15 @@ private fun StarryCrescentEntryStage(
                     .height(viewportHeight + 160.dp),
                 contentAlignment = Alignment.TopCenter
             ) {
-                // Only "kökiz" centered cleanly in front of the white crescent
+                // Only kökiz wordmark centered cleanly in front of the white crescent
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(viewportHeight * 0.90f),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "kökiz",
-                        style = MaterialTheme.typography.displayLarge.copy(
-                            fontFamily = KokizWordmarkFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 62.sp,
-                            lineHeight = 68.sp,
-                            letterSpacing = (-1.2).sp,
-                            shadow = Shadow(
-                                color = Color(0xE6000000),
-                                offset = Offset(0f, 3f),
-                                blurRadius = 18f
-                            )
-                        ),
-                        color = Color.White,
-                        textAlign = TextAlign.Center,
+                    KokizWordmarkLogo(
+                        height = 60.dp,
                         modifier = Modifier.testTag("starry_kokiz_wordmark")
                     )
                 }
@@ -683,7 +718,7 @@ private fun StarryCrescentEntryStage(
                 ) {
                     Button(
                         onClick = onStartApp,
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.violet,
                             contentColor = Color.White
@@ -692,7 +727,7 @@ private fun StarryCrescentEntryStage(
                         modifier = Modifier
                             .widthIn(max = 420.dp)
                             .fillMaxWidth()
-                            .height(56.dp)
+                            .height(54.dp)
                             .testTag("starry_start_button")
                     ) {
                         Text(
@@ -813,8 +848,8 @@ fun LandingScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Surface(
-                    shape = RoundedCornerShape(26.dp),
-                    color = Color(0xFF08080F),
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFF060608),
                     border = BorderStroke(1.dp, colors.violet.copy(alpha = 0.28f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -823,6 +858,7 @@ fun LandingScreen(
                             painter = painterResource(id = R.drawable.bg_kokiz_vortex),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
+                            alpha = 0.56f,
                             modifier = Modifier.matchParentSize()
                         )
                         Box(
@@ -830,31 +866,34 @@ fun LandingScreen(
                                 .matchParentSize()
                                 .background(
                                     Brush.verticalGradient(
-                                        colors = listOf(Color(0x9E06060C), Color(0xEE050508))
+                                        colors = listOf(Color(0x9E05050A), Color(0xF0050508))
                                     )
                                 )
                         )
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 22.dp, vertical = 30.dp),
+                                .padding(horizontal = 22.dp, vertical = 28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(
-                                text = "kökiz",
-                                style = MaterialTheme.typography.displayLarge.copy(
-                                    fontFamily = KokizWordmarkFontFamily,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 56.sp,
-                                    lineHeight = 62.sp,
-                                    letterSpacing = (-1.2).sp
-                                ),
-                                color = Color(0xFFF8FAFC),
-                                textAlign = TextAlign.Center,
+                            KokizWordmarkLogo(
+                                height = 58.dp,
                                 modifier = Modifier.testTag("hero_title_kokiz")
                             )
 
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            Text(
+                                text = "BİLİŞSEL KAVRAM VE YANILGI LABORATUVARI",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = KokizMonoFontFamily,
+                                    letterSpacing = 1.6.sp
+                                ),
+                                color = Color(0xFFA6A8BA),
+                                textAlign = TextAlign.Center
+                            )
+
+                            Spacer(modifier = Modifier.height(12.dp))
 
                             Text(
                                 text = stringResource(R.string.hero_tagline),
@@ -863,11 +902,11 @@ fun LandingScreen(
                                 textAlign = TextAlign.Center
                             )
 
-                            Spacer(modifier = Modifier.height(26.dp))
+                            Spacer(modifier = Modifier.height(24.dp))
 
                             Button(
                                 onClick = onStartLearning,
-                                shape = RoundedCornerShape(18.dp),
+                                shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colors.violet,
                                     contentColor = Color.White
@@ -875,7 +914,7 @@ fun LandingScreen(
                                 contentPadding = PaddingValues(horizontal = 28.dp, vertical = 16.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(56.dp)
+                                    .height(52.dp)
                                     .testTag("hero_cta_basla")
                             ) {
                                 Text(
@@ -895,9 +934,9 @@ fun LandingScreen(
 
                             Surface(
                                 onClick = { onNavigate(KokizDestination.PROFIL) },
-                                color = Color(0xB80E0E17),
-                                shape = RoundedCornerShape(16.dp),
-                                border = BorderStroke(1.dp, Color(0x38FFFFFF)),
+                                color = Color(0xC808080D),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, Color(0x2EFFFFFF)),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -939,12 +978,12 @@ fun LandingScreen(
                 ProgressiveRevealSection {
                     Surface(
                         onClick = { onNavigate(KokizDestination.LAB) },
-                        shape = RoundedCornerShape(22.dp),
-                        color = Color(0xFF0A0A12),
-                        border = BorderStroke(1.dp, colors.violet.copy(alpha = 0.34f)),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFF060608),
+                        border = BorderStroke(1.dp, colors.cyan.copy(alpha = 0.30f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(162.dp)
+                            .height(158.dp)
                     ) {
                         Box(modifier = Modifier.fillMaxSize()) {
                             Image(
@@ -958,7 +997,7 @@ fun LandingScreen(
                                     .fillMaxSize()
                                     .background(
                                         Brush.verticalGradient(
-                                            colors = listOf(Color(0x45000000), Color(0xED05050A))
+                                            colors = listOf(Color(0x45000000), Color(0xF0050508))
                                         )
                                     )
                             )
@@ -968,16 +1007,20 @@ fun LandingScreen(
                                     .padding(horizontal = 20.dp, vertical = 16.dp)
                             ) {
                                 Text(
-                                    text = "Derin Zihin Haritası",
+                                    text = "DERİN ZİHİN HARİTASI",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = Color(0xFF7DD3FC)
                                 )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Hatanın kökündeki gizli varsayımı adlandır",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = Color(0xFFF8FAFC)
-                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    KokizWordmarkLogo(height = 19.dp)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Lab ile Akıl Yürütmeni Çözümle",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = Color(0xFFF8FAFC)
+                                    )
+                                }
                             }
                         }
                     }
@@ -992,196 +1035,120 @@ fun LandingScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
-
-                ProgressiveRevealSection(delayMillis = 20) {
-                    FeatureToolCard(
-                        title = "Akış",
-                        tag = "1. Teşhis",
-                        description = stringResource(R.string.feature_akis_desc),
-                        icon = Icons.Rounded.Timeline,
-                        accentColor = colors.violetBright,
-                        containerColor = colors.violetContainer,
-                        testTag = "feature_card_akis",
-                        onClick = { onNavigate(KokizDestination.AKIS) }
-                    )
-                }
-
                 Spacer(modifier = Modifier.height(14.dp))
 
-                ProgressiveRevealSection(delayMillis = 50) {
-                    FeatureToolCard(
-                        title = "kökiz Lab",
-                        tag = "2. Derin Analiz",
-                        description = stringResource(R.string.feature_lab_desc),
-                        icon = Icons.Rounded.Science,
-                        accentColor = colors.cyanBright,
-                        containerColor = colors.cyanContainer,
-                        testTag = "feature_card_lab",
-                        onClick = { onNavigate(KokizDestination.LAB) }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                ProgressiveRevealSection(delayMillis = 80) {
-                    FeatureToolCard(
-                        title = "Sinaptik",
-                        tag = "3. Pekiştirme",
-                        description = stringResource(R.string.feature_fetih_desc),
-                        icon = Icons.Rounded.Bolt,
-                        accentColor = colors.amberBright,
-                        containerColor = colors.amberContainer,
-                        testTag = "feature_card_fetih",
-                        onClick = { onNavigate(KokizDestination.FETIH) }
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                ProgressiveRevealSection(delayMillis = 90) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Surface(
-                            onClick = { onNavigate(KokizDestination.SAHNE_3D) },
-                            shape = RoundedCornerShape(22.dp),
-                            color = colors.surfaceCard,
-                            border = BorderStroke(1.dp, colors.cyan.copy(alpha = 0.28f)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("feature_card_3d")
-                        ) {
-                            Column(modifier = Modifier.padding(18.dp)) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(colors.cyanContainer),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.ViewInAr,
-                                        contentDescription = null,
-                                        tint = colors.cyanBright,
-                                        modifier = Modifier.size(21.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(12.dp))
-                                Text(
-                                    text = "3D Lab",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = colors.inkPrimary
-                                )
-                                Spacer(modifier = Modifier.height(5.dp))
-                                Text(
-                                    text = "İstediğin herhangi bir konuyu, akışı veya fizik sistemini 3B sahnede incele.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.inkSecondary
-                                )
-                            }
-                        }
-
-                        Surface(
-                            onClick = { onNavigate(KokizDestination.SOHBET) },
-                            shape = RoundedCornerShape(22.dp),
-                            color = colors.surfaceCard,
-                            border = BorderStroke(1.dp, colors.violet.copy(alpha = 0.28f)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("feature_card_sohbet")
-                        ) {
-                            Column(modifier = Modifier.padding(18.dp)) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(colors.violetContainer),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.Chat,
-                                        contentDescription = null,
-                                        tint = colors.violetBright,
-                                        modifier = Modifier.size(21.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(12.dp))
-                                Text(
-                                    text = "kökiz Sohbet",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = colors.inkPrimary
-                                )
-                                Spacer(modifier = Modifier.height(5.dp))
-                                Text(
-                                    text = "Çok turlu Gemini Sokratik koçla anlık kavram sohbeti.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.inkSecondary
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                ProgressiveRevealSection(delayMillis = 90) {
+                ProgressiveRevealSection(delayMillis = 30) {
                     Surface(
-                        onClick = { onNavigate(KokizDestination.EKSIKLERIM) },
-                        shape = RoundedCornerShape(22.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = colors.surfaceCard,
-                        border = BorderStroke(1.dp, colors.amber.copy(alpha = 0.26f)),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("feature_card_eksiklerim")
+                        border = BorderStroke(1.dp, colors.surfaceOutlineSubtle),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            // skills.sh-inspired uppercase mono table header row
+                            Row(
                                 modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(colors.amberContainer),
-                                contentAlignment = Alignment.Center
+                                    .fillMaxWidth()
+                                    .background(colors.obsidianIndigo.copy(alpha = 0.72f))
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.TrackChanges,
-                                    contentDescription = null,
-                                    tint = colors.amberBright,
-                                    modifier = Modifier.size(22.dp)
+                                Text(
+                                    text = "#  •  MODÜL",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.inkTertiary
+                                )
+                                Text(
+                                    text = "ERİŞİM",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.inkTertiary
                                 )
                             }
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Eksiklerim ve Kişisel Notlar",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = colors.inkPrimary
-                                )
-                                Spacer(modifier = Modifier.height(3.dp))
-                                Text(
-                                    text = "Ders bazlı eksik başlıklar, YouTube konu anlatım bağlantıları ve kalıcı notların.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.inkSecondary
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                contentDescription = null,
-                                tint = colors.amberBright,
-                                modifier = Modifier.size(18.dp)
+                            HorizontalDivider(color = colors.surfaceOutlineSubtle)
+
+                            StudioRegistryRow(
+                                index = "1",
+                                hasBrandPrefix = false,
+                                title = "Akış",
+                                tag = "TEŞHİS",
+                                description = stringResource(R.string.feature_akis_desc),
+                                icon = Icons.Rounded.Timeline,
+                                accentColor = colors.violetBright,
+                                containerColor = colors.violetContainer,
+                                testTag = "feature_card_akis",
+                                onClick = { onNavigate(KokizDestination.AKIS) }
+                            )
+                            HorizontalDivider(color = colors.surfaceOutlineSubtle)
+                            StudioRegistryRow(
+                                index = "2",
+                                hasBrandPrefix = true,
+                                title = "Lab",
+                                tag = "DERİN ANALİZ",
+                                description = stringResource(R.string.feature_lab_desc),
+                                icon = Icons.Rounded.Science,
+                                accentColor = colors.cyanBright,
+                                containerColor = colors.cyanContainer,
+                                testTag = "feature_card_lab",
+                                onClick = { onNavigate(KokizDestination.LAB) }
+                            )
+                            HorizontalDivider(color = colors.surfaceOutlineSubtle)
+                            StudioRegistryRow(
+                                index = "3",
+                                hasBrandPrefix = false,
+                                title = "Sinaptik",
+                                tag = "PEKİŞTİRME",
+                                description = stringResource(R.string.feature_fetih_desc),
+                                icon = Icons.Rounded.Bolt,
+                                accentColor = colors.amberBright,
+                                containerColor = colors.amberContainer,
+                                testTag = "feature_card_fetih",
+                                onClick = { onNavigate(KokizDestination.FETIH) }
+                            )
+                            HorizontalDivider(color = colors.surfaceOutlineSubtle)
+                            StudioRegistryRow(
+                                index = "4",
+                                hasBrandPrefix = false,
+                                title = "3D Lab",
+                                tag = "GÖRSEL MODEL",
+                                description = "İstediğin herhangi bir konuyu, akışı veya fizik sistemini 3B sahnede incele.",
+                                icon = Icons.Rounded.ViewInAr,
+                                accentColor = colors.cyanBright,
+                                containerColor = colors.cyanContainer,
+                                testTag = "feature_card_3d",
+                                onClick = { onNavigate(KokizDestination.SAHNE_3D) }
+                            )
+                            HorizontalDivider(color = colors.surfaceOutlineSubtle)
+                            StudioRegistryRow(
+                                index = "5",
+                                hasBrandPrefix = true,
+                                title = "Sohbet",
+                                tag = "SOKRATİK KOÇ",
+                                description = "Çok turlu Gemini Sokratik koçla anlık kavram sohbeti ve programa eklenebilir notlar.",
+                                icon = Icons.AutoMirrored.Rounded.Chat,
+                                accentColor = colors.violetBright,
+                                containerColor = colors.violetContainer,
+                                testTag = "feature_card_sohbet",
+                                onClick = { onNavigate(KokizDestination.SOHBET) }
+                            )
+                            HorizontalDivider(color = colors.surfaceOutlineSubtle)
+                            StudioRegistryRow(
+                                index = "6",
+                                hasBrandPrefix = false,
+                                title = "Eksiklerim ve Notlar",
+                                tag = "ONARIM TAKİBİ",
+                                description = "Ders bazlı eksik başlıklar, YouTube konu anlatım bağlantıları ve kalıcı kişisel notların.",
+                                icon = Icons.Rounded.TrackChanges,
+                                accentColor = colors.amberBright,
+                                containerColor = colors.amberContainer,
+                                testTag = "feature_card_eksiklerim",
+                                onClick = { onNavigate(KokizDestination.EKSIKLERIM) }
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(40.dp))
+                Spacer(modifier = Modifier.height(38.dp))
 
                 ProgressiveRevealSection {
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -1190,18 +1157,19 @@ fun LandingScreen(
                             title = "Sık Sorulan Sorular"
                         )
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
 
                         KokizCard(contentPadding = PaddingValues(0.dp)) {
                             DemoSeedData.faqItems.forEachIndexed { idx, faq ->
                                 val isExpanded = expandedFaqId == faq.id
+                                val num = (idx + 1).toString().padStart(2, '0')
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
                                             expandedFaqId = if (isExpanded) null else faq.id
                                         }
-                                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                                        .padding(horizontal = 18.dp, vertical = 15.dp)
                                         .testTag("faq_item_${faq.id}")
                                 ) {
                                     Row(
@@ -1209,12 +1177,23 @@ fun LandingScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = faq.question,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = colors.inkPrimary,
-                                            modifier = Modifier.weight(1f)
-                                        )
+                                        Row(
+                                            modifier = Modifier.weight(1f),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = num,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colors.violetBright,
+                                                modifier = Modifier.width(26.dp)
+                                            )
+                                            Text(
+                                                text = faq.question,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = colors.inkPrimary,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
                                         Spacer(modifier = Modifier.width(10.dp))
                                         Icon(
                                             imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
@@ -1227,7 +1206,7 @@ fun LandingScreen(
                                             text = faq.answer,
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = colors.inkSecondary,
-                                            modifier = Modifier.padding(top = 12.dp)
+                                            modifier = Modifier.padding(start = 26.dp, top = 10.dp)
                                         )
                                     }
                                 }
@@ -1239,7 +1218,7 @@ fun LandingScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(40.dp))
+                Spacer(modifier = Modifier.height(38.dp))
 
                 ProgressiveRevealSection {
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -1248,7 +1227,7 @@ fun LandingScreen(
                             title = stringResource(R.string.kvkk_section_title)
                         )
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
 
                         LegalSecurityCenterCard(
                             kvkkConsent = kvkkConsent,
@@ -1273,7 +1252,7 @@ private fun SectionHeading(
     val colors = KokizThemeTokens.colors
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = eyebrow,
+            text = eyebrow.uppercase(),
             style = MaterialTheme.typography.labelMedium,
             color = colors.violetBright
         )
@@ -1283,11 +1262,15 @@ private fun SectionHeading(
             style = MaterialTheme.typography.headlineMedium,
             color = colors.inkPrimary
         )
+        Spacer(modifier = Modifier.height(10.dp))
+        HorizontalDivider(color = colors.surfaceOutlineSubtle)
     }
 }
 
 @Composable
-private fun FeatureToolCard(
+private fun StudioRegistryRow(
+    index: String,
+    hasBrandPrefix: Boolean,
     title: String,
     tag: String,
     description: String,
@@ -1298,76 +1281,85 @@ private fun FeatureToolCard(
     onClick: () -> Unit
 ) {
     val colors = KokizThemeTokens.colors
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(22.dp),
-        color = colors.surfaceCard,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.24f)),
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag(testTag)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 15.dp)
+            .testTag(testTag),
+        verticalAlignment = Alignment.Top
     ) {
-        Row(
+        Text(
+            text = index,
+            style = MaterialTheme.typography.labelMedium.copy(fontFamily = KokizMonoFontFamily),
+            color = colors.inkTertiary,
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalAlignment = Alignment.Top
+                .padding(top = 6.dp)
+                .width(20.dp)
+        )
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(containerColor)
+                .border(1.dp, accentColor.copy(alpha = 0.25f), RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(containerColor)
-                    .border(1.dp, accentColor.copy(alpha = 0.35f), RoundedCornerShape(15.dp)),
-                contentAlignment = Alignment.Center
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
                 ) {
+                    if (hasBrandPrefix) {
+                        KokizWordmarkLogo(height = 15.dp)
+                        Spacer(modifier = Modifier.width(5.dp))
+                    }
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         color = colors.inkPrimary
                     )
-                    AccentTag(
-                        text = tag,
-                        accentColor = accentColor,
-                        containerColor = containerColor
-                    )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.inkSecondary
-                )
-                Spacer(modifier = Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "Aracı aç",
-                        style = MaterialTheme.typography.labelLarge,
+                        text = "AÇ",
+                        style = MaterialTheme.typography.labelSmall,
                         color = accentColor
                     )
-                    Spacer(modifier = Modifier.width(5.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
                         contentDescription = null,
                         tint = accentColor,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(14.dp)
                     )
                 }
             }
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = tag,
+                style = MaterialTheme.typography.labelSmall,
+                color = accentColor
+            )
+            Spacer(modifier = Modifier.height(5.dp))
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.inkSecondary
+            )
         }
     }
 }

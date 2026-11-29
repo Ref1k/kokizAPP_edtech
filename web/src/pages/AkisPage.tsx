@@ -14,7 +14,7 @@ import {
   Youtube
 } from 'lucide-react';
 import { useKokiz } from '../context/KokizContext';
-import { AccentTag, AiDisclaimerStrip } from '../components/KokizChrome';
+import { AccentTag, AiDisclaimerStrip, KokizWordmarkImg } from '../components/KokizChrome';
 import { GuestTrialInlineBanner } from '../components/LegalSecurity';
 import { buildYouTubeSearchUrl, TOPIC_NEWTON, TOPIC_TUREV } from '../data/seedData';
 import { AkisSubMode } from '../types/kokiz';
@@ -103,18 +103,20 @@ export const AkisPage: React.FC = () => {
       : 0;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div>
-        <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--cyan-bright)' }}>
-          Doğrudan Akış • Kavramsal Çözüm
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="kokiz-header-split">
+        <div>
+          <div className="kokiz-eyebrow" style={{ color: 'var(--cyan-bright)' }}>
+            Doğrudan Akış • Kavramsal Çözüm
+          </div>
+          <h1
+            className="font-headline"
+            style={{ fontSize: 26, lineHeight: '32px', fontWeight: 700, marginTop: 4, color: 'var(--ink-primary)' }}
+          >
+            Akış
+          </h1>
         </div>
-        <h1
-          className="font-headline"
-          style={{ fontSize: 24, lineHeight: '32px', fontWeight: 700, marginTop: 4, color: 'var(--ink-primary)' }}
-        >
-          Akış
-        </h1>
-        <p style={{ fontSize: 14, lineHeight: '21px', color: 'var(--ink-secondary)', marginTop: 4 }}>
+        <p style={{ fontSize: 13.5, lineHeight: '20px', color: 'var(--ink-secondary)' }}>
           İster Bitir diyene kadar kesintisiz soru çöz, ister 10 soruluk Hızlı Tarama Denemesiyle zayıf noktalarını çıkar.
         </p>
       </div>
@@ -624,7 +626,8 @@ export const AkisPage: React.FC = () => {
                             data-testid="akis_open_lab_button"
                           >
                             <FlaskConical size={17} style={{ color: 'var(--cyan-bright)' }} />
-                            <span>kökiz Lab</span>
+                            <KokizWordmarkImg height={15} />
+                            <span>Lab</span>
                           </button>
                           <button
                             type="button"

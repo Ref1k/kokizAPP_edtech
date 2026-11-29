@@ -91,26 +91,43 @@ export const EksiklerimPage: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* 3 MetricBox cards */}
-      <div className="kokiz-grid-3">
-        <MetricBox
-          label={GAP_STATUS_META.active.displayLabel}
-          value={String(priorityCount)}
-          accent="var(--amber-bright)"
-          container="var(--amber-container)"
-        />
-        <MetricBox
-          label={GAP_STATUS_META.repairing.displayLabel}
-          value={String(reviewCount)}
-          accent="var(--cyan-bright)"
-          container="var(--cyan-container)"
-        />
-        <MetricBox
-          label={GAP_STATUS_META.repaired.displayLabel}
-          value={String(completedCount)}
-          accent="var(--success)"
-          container="var(--success-container)"
-        />
+      <div className="kokiz-header-split">
+        <div>
+          <div className="kokiz-eyebrow" style={{ color: 'var(--amber-bright)' }}>
+            Onarım ve Kavram Takibi
+          </div>
+          <h1
+            className="font-headline"
+            style={{ fontSize: 26, lineHeight: '32px', fontWeight: 700, color: 'var(--ink-primary)', marginTop: 4 }}
+          >
+            Eksiklerim
+          </h1>
+          <p style={{ fontSize: 13.5, lineHeight: '20px', color: 'var(--ink-secondary)', marginTop: 4 }}>
+            Akış ve Sinaptik sırasında yakalanan kavram yanılgılarını ders ve konu başlıklarına göre
+            takip et, not al ve kökiz Lab&apos;da derinlemesine onar.
+          </p>
+        </div>
+
+        <div className="kokiz-grid-3">
+          <MetricBox
+            label={GAP_STATUS_META.active.displayLabel}
+            value={String(priorityCount)}
+            accent="var(--amber-bright)"
+            container="var(--amber-container)"
+          />
+          <MetricBox
+            label={GAP_STATUS_META.repairing.displayLabel}
+            value={String(reviewCount)}
+            accent="var(--cyan-bright)"
+            container="var(--cyan-container)"
+          />
+          <MetricBox
+            label={GAP_STATUS_META.repaired.displayLabel}
+            value={String(completedCount)}
+            accent="var(--success)"
+            container="var(--success-container)"
+          />
+        </div>
       </div>
 
       {/* Control Panel Card: Learning Pace + 2x2 Filter Grid */}
@@ -184,25 +201,27 @@ export const EksiklerimPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Subject Filter Chips */}
-      <div className="kokiz-chip-scroll">
-        <button
-          type="button"
-          onClick={() => setSelectedEksiklerimSubject(null)}
-          className={`kokiz-chip ${selectedEksiklerimSubject === null ? 'selected' : ''}`}
-        >
-          Tüm Dersler
-        </button>
-        {subjectChips.map((subj) => (
+      {/* Minimalist Subject Filter Bar */}
+      <div className="kokiz-filter-bar">
+        <div className="kokiz-chip-scroll">
           <button
-            key={subj}
             type="button"
-            onClick={() => setSelectedEksiklerimSubject(subj)}
-            className={`kokiz-chip ${selectedEksiklerimSubject === subj ? 'cyan-selected' : ''}`}
+            onClick={() => setSelectedEksiklerimSubject(null)}
+            className={`kokiz-chip ${selectedEksiklerimSubject === null ? 'selected' : ''}`}
           >
-            {subj}
+            Tüm Dersler
           </button>
-        ))}
+          {subjectChips.map((subj) => (
+            <button
+              key={subj}
+              type="button"
+              onClick={() => setSelectedEksiklerimSubject(subj)}
+              className={`kokiz-chip ${selectedEksiklerimSubject === subj ? 'cyan-selected' : ''}`}
+            >
+              {subj}
+            </button>
+          ))}
+        </div>
       </div>
 
       {activeSubjectSummary && <SubjectStatusBarCard summary={activeSubjectSummary} />}
@@ -352,18 +371,18 @@ const MetricBox: React.FC<{
     style={{
       background: `color-mix(in srgb, ${container} 72%, transparent)`,
       border: `1px solid color-mix(in srgb, ${accent} 35%, transparent)`,
-      borderRadius: 16,
-      padding: '14px 8px',
+      borderRadius: 14,
+      padding: '10px 8px',
       textAlign: 'center'
     }}
   >
-    <div className="font-headline" style={{ fontSize: 22, fontWeight: 700, color: accent }}>
+    <div className="font-mono" style={{ fontSize: 20, fontWeight: 700, color: accent }}>
       {value}
     </div>
     <div
-      className="font-headline"
+      className="kokiz-eyebrow"
       style={{
-        fontSize: 11.5,
+        fontSize: 9.5,
         color: 'var(--ink-secondary)',
         marginTop: 2,
         whiteSpace: 'nowrap',
@@ -505,10 +524,8 @@ const GapDetailCard: React.FC<{
   return (
     <div
       style={{
-        background: 'var(--bg-base)',
-        border: `1px solid color-mix(in srgb, ${statusAccent} 35%, transparent)`,
-        borderRadius: 16,
-        padding: 14
+        padding: '14px 0',
+        borderTop: '1px solid var(--surface-outline-subtle)'
       }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>

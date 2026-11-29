@@ -60,98 +60,141 @@ export const KutuphanePage: React.FC = () => {
   }, [query, selectedTopic]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div>
-        <div className="font-headline" style={{ fontSize: 11.5, color: 'var(--cyan-bright)', fontWeight: 600 }}>
-          KAVRAM VE YANILGI REHBERİ
-        </div>
-        <h1 style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink-primary)', marginTop: 2 }}>
-          Kütüphane
-        </h1>
-      </div>
-
-      <div style={{ position: 'relative' }}>
-        <Search
-          size={17}
-          style={{
-            position: 'absolute',
-            left: 14,
-            top: '50%',
-            transform: 'translateY(-50%)',
-            color: 'var(--ink-tertiary)'
-          }}
-        />
-        <input
-          className="kokiz-input"
-          style={{ paddingLeft: 40 }}
-          placeholder="Yanılgı adı, konu veya kök ipucu ara..."
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </div>
-
-      <div className="kokiz-chip-scroll">
-        {topics.map((topic) => (
-          <button
-            key={topic}
-            type="button"
-            onClick={() => setSelectedTopic(topic)}
-            className={`kokiz-chip ${selectedTopic === topic ? 'selected' : ''}`}
-          >
-            {topic}
-          </button>
-        ))}
-      </div>
-
-      {filtered.map((entry) => {
-        const bookmarked = bookmarkedTopicIds.includes(entry.id);
-        return (
-          <div key={entry.id} className="kokiz-card" style={{ padding: 18 }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-              <span className="font-headline" style={{ fontSize: 12, fontWeight: 600, color: 'var(--cyan-bright)' }}>
-                {entry.subject} • {entry.topic}
-              </span>
-              <button
-                type="button"
-                className="kokiz-icon-btn"
-                onClick={() => toggleBookmark(entry.id)}
-                aria-label={bookmarked ? 'Yer imini kaldır' : 'Yer imine ekle'}
-              >
-                {bookmarked ? (
-                  <BookmarkCheck size={19} style={{ color: 'var(--violet-bright)' }} />
-                ) : (
-                  <Bookmark size={19} style={{ color: 'var(--ink-tertiary)' }} />
-                )}
-              </button>
-            </div>
-
-            <h3 style={{ fontSize: 16, fontWeight: 700, color: 'var(--ink-primary)', marginTop: 8 }}>
-              {entry.misconceptionName}
-            </h3>
-
-            <div className="kokiz-surface-inner" style={{ marginTop: 12, padding: 12 }}>
-              <div className="font-headline" style={{ fontSize: 11.5, color: 'var(--amber-bright)' }}>
-                SIK YAPILAN HATA
-              </div>
-              <p style={{ fontSize: 13, color: 'var(--ink-primary)', marginTop: 4 }}>{entry.commonMistake}</p>
-            </div>
-
-            <div className="kokiz-surface-inner" style={{ marginTop: 8, padding: 12 }}>
-              <div className="font-headline" style={{ fontSize: 11.5, color: 'var(--cyan-bright)' }}>
-                KÖK İPUCU
-              </div>
-              <p style={{ fontSize: 13, color: 'var(--ink-secondary)', marginTop: 4 }}>{entry.rootHint}</p>
-            </div>
-
-            <div className="kokiz-surface-inner" style={{ marginTop: 8, padding: 12 }}>
-              <div className="font-headline" style={{ fontSize: 11.5, color: 'var(--violet-bright)' }}>
-                HIZLI KONTROL
-              </div>
-              <p style={{ fontSize: 13, color: 'var(--ink-secondary)', marginTop: 4 }}>{entry.quickCheck}</p>
-            </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="kokiz-header-split">
+        <div>
+          <div className="kokiz-eyebrow" style={{ color: 'var(--cyan-bright)' }}>
+            Kavram ve Yanılgı Rehberi
           </div>
-        );
-      })}
+          <h1
+            className="font-headline"
+            style={{ fontSize: 26, lineHeight: '32px', fontWeight: 700, color: 'var(--ink-primary)', marginTop: 4 }}
+          >
+            Kütüphane
+          </h1>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}>
+          <span className="font-mono" style={{ fontSize: 12, color: 'var(--ink-tertiary)' }}>
+            KAYIT: {filtered.length} / {LIBRARY_ENTRIES.length}
+          </span>
+          <span className="font-mono" style={{ fontSize: 12, color: 'var(--violet-bright)' }}>
+            YER İMİ: {bookmarkedTopicIds.length}
+          </span>
+        </div>
+      </div>
+
+      {/* Minimalist Search & Topic Filter Bar */}
+      <div className="kokiz-filter-bar">
+        <div style={{ position: 'relative' }}>
+          <Search
+            size={17}
+            style={{
+              position: 'absolute',
+              left: 14,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: 'var(--ink-tertiary)'
+            }}
+          />
+          <input
+            className="kokiz-input"
+            style={{ paddingLeft: 40 }}
+            placeholder="Yanılgı adı, konu veya kök ipucu ara..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+
+        <div className="kokiz-chip-scroll">
+          {topics.map((topic) => (
+            <button
+              key={topic}
+              type="button"
+              onClick={() => setSelectedTopic(topic)}
+              className={`kokiz-chip ${selectedTopic === topic ? 'selected' : ''}`}
+            >
+              {topic}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Hairline-Divided Aligned Library Entries */}
+      <div className="kokiz-row-table">
+        {filtered.length === 0 ? (
+          <div className="kokiz-row-item" style={{ textAlign: 'center', padding: 28 }}>
+            <p style={{ fontSize: 14, color: 'var(--ink-secondary)' }}>
+              Aramana veya seçili konuya uygun kayıt bulunamadı.
+            </p>
+          </div>
+        ) : (
+          filtered.map((entry, idx) => {
+            const bookmarked = bookmarkedTopicIds.includes(entry.id);
+            return (
+              <div key={entry.id} className="kokiz-row-item kokiz-library-row-grid">
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                      <span className="font-mono" style={{ fontSize: 11.5, color: 'var(--ink-tertiary)' }}>
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <span className="kokiz-eyebrow" style={{ color: 'var(--cyan-bright)', fontSize: 10.5 }}>
+                        {entry.subject} • {entry.topic}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="kokiz-icon-btn"
+                      onClick={() => toggleBookmark(entry.id)}
+                      aria-label={bookmarked ? 'Yer imini kaldır' : 'Yer imine ekle'}
+                    >
+                      {bookmarked ? (
+                        <BookmarkCheck size={18} style={{ color: 'var(--violet-bright)' }} />
+                      ) : (
+                        <Bookmark size={18} style={{ color: 'var(--ink-tertiary)' }} />
+                      )}
+                    </button>
+                  </div>
+
+                  <h3
+                    className="font-headline"
+                    style={{ fontSize: 17, lineHeight: '23px', fontWeight: 700, color: 'var(--ink-primary)', marginTop: 4 }}
+                  >
+                    {entry.misconceptionName}
+                  </h3>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <div style={{ paddingBottom: 8, borderBottom: '1px solid var(--surface-outline-subtle)' }}>
+                    <div className="kokiz-eyebrow" style={{ fontSize: 10, color: 'var(--amber-bright)' }}>
+                      Sık Yapılan Hata
+                    </div>
+                    <p style={{ fontSize: 13, lineHeight: '19px', color: 'var(--ink-primary)', marginTop: 3 }}>
+                      {entry.commonMistake}
+                    </p>
+                  </div>
+                  <div style={{ paddingBottom: 8, borderBottom: '1px solid var(--surface-outline-subtle)' }}>
+                    <div className="kokiz-eyebrow" style={{ fontSize: 10, color: 'var(--cyan-bright)' }}>
+                      Kök İpucu
+                    </div>
+                    <p style={{ fontSize: 13, lineHeight: '19px', color: 'var(--ink-secondary)', marginTop: 3 }}>
+                      {entry.rootHint}
+                    </p>
+                  </div>
+                  <div>
+                    <div className="kokiz-eyebrow" style={{ fontSize: 10, color: 'var(--violet-bright)' }}>
+                      Hızlı Kontrol
+                    </div>
+                    <p style={{ fontSize: 13, lineHeight: '19px', color: 'var(--ink-secondary)', marginTop: 3 }}>
+                      {entry.quickCheck}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
     </div>
   );
 };
@@ -162,13 +205,21 @@ export const YardimKvkkPage: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div>
-        <div className="font-headline" style={{ fontSize: 11.5, color: 'var(--cyan-bright)', fontWeight: 600 }}>
-          DESTEK VE VERİ GÜVENLİĞİ
+      <div className="kokiz-header-split">
+        <div>
+          <div className="kokiz-eyebrow" style={{ color: 'var(--cyan-bright)' }}>
+            Destek ve Veri Güvenliği
+          </div>
+          <h1
+            className="font-headline"
+            style={{ fontSize: 26, lineHeight: '32px', fontWeight: 700, color: 'var(--ink-primary)', marginTop: 4 }}
+          >
+            Yardım / KVKK
+          </h1>
         </div>
-        <h1 style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink-primary)', marginTop: 2 }}>
-          Yardım / KVKK
-        </h1>
+        <div className="font-mono" style={{ fontSize: 12, color: 'var(--ink-tertiary)', justifySelf: 'end' }}>
+          ANONİM ANALİZ STANDARDI
+        </div>
       </div>
 
       <LegalSecurityCenterCard
@@ -179,41 +230,36 @@ export const YardimKvkkPage: React.FC = () => {
       />
 
       <div>
-        <h2 style={{ fontSize: 18, fontWeight: 600, color: 'var(--ink-primary)', marginBottom: 10 }}>
+        <h2 className="font-headline" style={{ fontSize: 18, fontWeight: 700, color: 'var(--ink-primary)', marginBottom: 10 }}>
           Sık Sorulan Sorular
         </h2>
-        <div className="kokiz-card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div className="kokiz-row-table">
           {FAQ_ITEMS.map((faq, idx) => {
             const expanded = expandedId === faq.id;
             return (
-              <React.Fragment key={faq.id}>
-                <button
-                  type="button"
-                  onClick={() => setExpandedId(expanded ? null : faq.id)}
-                  style={{
-                    width: '100%',
-                    padding: '16px 18px',
-                    background: 'transparent',
-                    border: 'none',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    color: 'inherit'
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                    <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-primary)' }}>
+              <button
+                key={faq.id}
+                type="button"
+                onClick={() => setExpandedId(expanded ? null : faq.id)}
+                className="kokiz-row-item"
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span className="font-mono" style={{ fontSize: 11.5, color: 'var(--violet-bright)' }}>
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span className="font-headline" style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-primary)' }}>
                       {faq.question}
                     </span>
-                    {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
                   </div>
-                  {expanded && (
-                    <p style={{ marginTop: 10, fontSize: 13.5, color: 'var(--ink-secondary)' }}>
-                      {faq.answer}
-                    </p>
-                  )}
-                </button>
-                {idx < FAQ_ITEMS.length - 1 && <hr className="kokiz-divider" />}
-              </React.Fragment>
+                  {expanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                </div>
+                {expanded && (
+                  <p style={{ marginTop: 10, paddingLeft: 26, fontSize: 13.5, color: 'var(--ink-secondary)' }}>
+                    {faq.answer}
+                  </p>
+                )}
+              </button>
             );
           })}
         </div>
@@ -298,13 +344,21 @@ export const AyarlarPage: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div>
-        <div className="font-headline" style={{ fontSize: 11.5, color: 'var(--violet-bright)', fontWeight: 600 }}>
-          KİŞİSELLEŞTİRME VE KONTROL
+      <div className="kokiz-header-split">
+        <div>
+          <div className="kokiz-eyebrow" style={{ color: 'var(--violet-bright)' }}>
+            Kişiselleştirme ve Kontrol
+          </div>
+          <h1
+            className="font-headline"
+            style={{ fontSize: 26, lineHeight: '32px', fontWeight: 700, color: 'var(--ink-primary)', marginTop: 4 }}
+          >
+            Ayarlar
+          </h1>
         </div>
-        <h1 style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink-primary)', marginTop: 2 }}>
-          Ayarlar
-        </h1>
+        <div className="font-mono" style={{ fontSize: 12, color: 'var(--cyan-bright)', justifySelf: 'end' }}>
+          TEMA: {THEME_LABELS[prefs.themeMode].toUpperCase()}
+        </div>
       </div>
 
       {/* Theme Selector */}

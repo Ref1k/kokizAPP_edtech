@@ -59,25 +59,60 @@ export const DerslerimPage: React.FC = () => {
   const ratio = totalTarget > 0 ? Math.min(1, totalHours / totalTarget) : 0;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <div className="kokiz-header-split">
         <div>
-          <div className="font-headline" style={{ fontSize: 11.5, color: 'var(--cyan-bright)', fontWeight: 600 }}>
-            DERS VE ÇALIŞMA YÖNETİMİ
+          <div className="kokiz-eyebrow" style={{ color: 'var(--cyan-bright)' }}>
+            Ders ve Çalışma Yönetimi
           </div>
-          <h1 style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink-primary)', marginTop: 2 }}>
+          <h1
+            className="font-headline"
+            style={{ fontSize: 26, lineHeight: '32px', fontWeight: 700, color: 'var(--ink-primary)', marginTop: 4 }}
+          >
             Derslerim
           </h1>
+          <p style={{ fontSize: 13.5, lineHeight: '20px', color: 'var(--ink-secondary)', marginTop: 4 }}>
+            Buradaki ders adları, eklediğin saatler ve hedefler Pasta Grafiğe, Akış önerilerine ve
+            Eksiklerim filtrelerine doğrudan bağlanır.
+          </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowAddDialog(true)}
-          className="kokiz-btn kokiz-btn-primary"
-          data-testid="add_subject_open_button"
-        >
-          <Plus size={18} />
-          <span>Yeni Ders Ekle</span>
-        </button>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'stretch' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+            <span className="kokiz-eyebrow" style={{ color: 'var(--ink-tertiary)' }}>
+              Haftalık Hedef
+            </span>
+            <span className="font-mono" style={{ fontSize: 13, fontWeight: 700, color: 'var(--violet-bright)' }}>
+              {formatTrDecimal(totalHours)} / {formatTrDecimal(totalTarget)} sa
+            </span>
+          </div>
+          <div
+            style={{
+              height: 6,
+              borderRadius: 999,
+              background: 'var(--surface-highlight)',
+              overflow: 'hidden'
+            }}
+          >
+            <div
+              style={{
+                width: `${Math.round(ratio * 100)}%`,
+                height: '100%',
+                background: 'linear-gradient(90deg, var(--violet), var(--cyan))',
+                borderRadius: 999
+              }}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAddDialog(true)}
+            className="kokiz-btn kokiz-btn-primary"
+            data-testid="add_subject_open_button"
+          >
+            <Plus size={18} />
+            <span>Yeni Ders Ekle</span>
+          </button>
+        </div>
       </div>
 
       <SubjectPieStatusCard
@@ -86,44 +121,10 @@ export const DerslerimPage: React.FC = () => {
         showTouchHint={false}
       />
 
-      {/* Weekly Target Summary */}
-      <div className="kokiz-card" style={{ padding: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-          <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--ink-primary)' }}>
-            Haftalık Toplam Hedef
-          </span>
-          <span className="font-headline" style={{ fontSize: 13, fontWeight: 700, color: 'var(--violet-bright)' }}>
-            {formatTrDecimal(totalHours)} / {formatTrDecimal(totalTarget)} sa
-          </span>
-        </div>
-        <div
-          style={{
-            marginTop: 10,
-            height: 8,
-            borderRadius: 999,
-            background: 'var(--surface-highlight)',
-            overflow: 'hidden'
-          }}
-        >
-          <div
-            style={{
-              width: `${Math.round(ratio * 100)}%`,
-              height: '100%',
-              background: 'linear-gradient(90deg, var(--violet), var(--cyan))',
-              borderRadius: 999
-            }}
-          />
-        </div>
-        <p style={{ fontSize: 12, color: 'var(--ink-tertiary)', marginTop: 8 }}>
-          Buradaki ders adları, eklediğin saatler ve hedefler Ana Menü Pasta Grafiğine, Akış konu
-          önerilerine ve Eksiklerim filtrelerine doğrudan bağlanır.
-        </p>
-      </div>
-
-      {/* Quick Subject Presets */}
-      <div>
-        <div className="font-headline" style={{ fontSize: 11.5, color: 'var(--ink-tertiary)', marginBottom: 8 }}>
-          HIZLI DERS EKLE
+      {/* Minimalist Quick Subject Filter/Add Strip */}
+      <div className="kokiz-filter-bar">
+        <div className="kokiz-eyebrow" style={{ color: 'var(--ink-tertiary)' }}>
+          Hızlı Ders Ekle
         </div>
         <div className="kokiz-chip-scroll">
           {QUICK_ADD_SUBJECTS.filter(
@@ -142,7 +143,7 @@ export const DerslerimPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Subject List */}
+      {/* Hairline-Divided Subject Rows */}
       {subjects.length === 0 ? (
         <div className="kokiz-card" style={{ textAlign: 'center', padding: 24 }}>
           <p style={{ fontSize: 14, color: 'var(--ink-secondary)' }}>
@@ -150,138 +151,141 @@ export const DerslerimPage: React.FC = () => {
           </p>
         </div>
       ) : (
-        subjects.map((subj) => {
-          const accent = subjectPieColor(subj.colorIndex);
-          const pct = subj.targetHours > 0 ? Math.min(100, Math.round((subj.studyHours / subj.targetHours) * 100)) : 0;
-          return (
-            <div
-              key={subj.id}
-              className="kokiz-card"
-              style={{ padding: 18, borderColor: `color-mix(in srgb, ${accent} 32%, transparent)` }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: 1 }}>
-                  <span
-                    style={{
-                      width: 12,
-                      height: 12,
-                      borderRadius: '50%',
-                      background: accent,
-                      flexShrink: 0
-                    }}
-                  />
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--ink-primary)' }}>
-                      {subj.name}
-                    </div>
-                    <div style={{ fontSize: 12, color: 'var(--ink-tertiary)' }}>
-                      {formatTrDecimal(subj.studyHours)} sa / Hedef {formatTrDecimal(subj.targetHours)} sa (%{pct})
+        <div className="kokiz-row-table">
+          {subjects.map((subj, idx) => {
+            const accent = subjectPieColor(subj.colorIndex);
+            const pct = subj.targetHours > 0 ? Math.min(100, Math.round((subj.studyHours / subj.targetHours) * 100)) : 0;
+            return (
+              <div key={subj.id} className="kokiz-row-item">
+                <div className="kokiz-subject-row-grid">
+                  {/* Col 1: Index + Dot + Name */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                    <span className="font-mono" style={{ fontSize: 11.5, color: 'var(--ink-tertiary)', flexShrink: 0 }}>
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span
+                      style={{
+                        width: 10,
+                        height: 10,
+                        borderRadius: '50%',
+                        background: accent,
+                        flexShrink: 0
+                      }}
+                    />
+                    <div style={{ minWidth: 0 }}>
+                      <div className="font-headline" style={{ fontSize: 16, fontWeight: 700, color: 'var(--ink-primary)' }}>
+                        {subj.name}
+                      </div>
+                      <div className="font-mono" style={{ fontSize: 11.5, color: 'var(--ink-tertiary)', marginTop: 2 }}>
+                        {formatTrDecimal(subj.studyHours)} / {formatTrDecimal(subj.targetHours)} sa (%{pct})
+                      </div>
                     </div>
                   </div>
+
+                  {/* Col 2: Progress Track + Quick Hour Step Controls */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div
+                      style={{
+                        height: 6,
+                        borderRadius: 999,
+                        background: 'var(--surface-highlight)',
+                        overflow: 'hidden'
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: `${pct}%`,
+                          height: '100%',
+                          background: accent,
+                          borderRadius: 999
+                        }}
+                      />
+                    </div>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        onClick={() => adjustSubjectHours(subj.id, -0.5)}
+                        className="kokiz-btn kokiz-btn-outline kokiz-btn-sm font-mono"
+                        style={{ minHeight: 38, padding: '4px 10px' }}
+                      >
+                        -0.5
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => adjustSubjectHours(subj.id, 0.5)}
+                        className="kokiz-btn kokiz-btn-outline kokiz-btn-sm font-mono"
+                        style={{ minHeight: 38, padding: '4px 10px' }}
+                      >
+                        +0.5
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => adjustSubjectHours(subj.id, 1.0)}
+                        className="kokiz-btn kokiz-btn-primary kokiz-btn-sm font-mono"
+                        style={{ minHeight: 38, padding: '4px 12px' }}
+                      >
+                        +1 sa
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => resetSubjectHours(subj.id)}
+                        className="kokiz-btn kokiz-btn-ghost kokiz-btn-sm"
+                        style={{ minHeight: 38, padding: '4px 8px' }}
+                        aria-label="Sıfırla"
+                      >
+                        <RotateCcw size={14} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Col 3: Module Shortcuts + Edit/Delete */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedEksiklerimSubject(subj.name);
+                        navigate('eksiklerim');
+                      }}
+                      className="kokiz-btn kokiz-btn-outline kokiz-btn-sm"
+                      style={{ minHeight: 38, padding: '4px 10px' }}
+                    >
+                      <Target size={14} style={{ color: 'var(--amber-bright)' }} />
+                      <span>Eksikler</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setContinuousTopicPrompt(subj.name);
+                        navigate('akis');
+                      }}
+                      className="kokiz-btn kokiz-btn-outline kokiz-btn-sm"
+                      style={{ minHeight: 38, padding: '4px 10px' }}
+                    >
+                      <Activity size={14} style={{ color: 'var(--cyan-bright)' }} />
+                      <span>Akış</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="kokiz-icon-btn"
+                      onClick={() => setEditingSubject(subj)}
+                      aria-label={`${subj.name} düzenle`}
+                    >
+                      <Edit3 size={16} style={{ color: 'var(--ink-secondary)' }} />
+                    </button>
+                    <button
+                      type="button"
+                      className="kokiz-icon-btn"
+                      onClick={() => setPendingDelete(subj)}
+                      aria-label={`${subj.name} sil`}
+                    >
+                      <Trash2 size={16} style={{ color: 'var(--danger)' }} />
+                    </button>
+                  </div>
                 </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                  <button
-                    type="button"
-                    className="kokiz-icon-btn"
-                    onClick={() => setEditingSubject(subj)}
-                    aria-label={`${subj.name} düzenle`}
-                  >
-                    <Edit3 size={17} style={{ color: 'var(--ink-secondary)' }} />
-                  </button>
-                  <button
-                    type="button"
-                    className="kokiz-icon-btn"
-                    onClick={() => setPendingDelete(subj)}
-                    aria-label={`${subj.name} sil`}
-                  >
-                    <Trash2 size={17} style={{ color: 'var(--danger)' }} />
-                  </button>
-                </div>
               </div>
-
-              <div
-                style={{
-                  marginTop: 12,
-                  height: 7,
-                  borderRadius: 999,
-                  background: 'var(--surface-highlight)',
-                  overflow: 'hidden'
-                }}
-              >
-                <div
-                  style={{
-                    width: `${pct}%`,
-                    height: '100%',
-                    background: accent,
-                    borderRadius: 999
-                  }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
-                <button
-                  type="button"
-                  onClick={() => adjustSubjectHours(subj.id, -0.5)}
-                  className="kokiz-btn kokiz-btn-outline kokiz-btn-sm"
-                  style={{ flex: 1, minWidth: 74 }}
-                >
-                  -0.5 sa
-                </button>
-                <button
-                  type="button"
-                  onClick={() => adjustSubjectHours(subj.id, 0.5)}
-                  className="kokiz-btn kokiz-btn-outline kokiz-btn-sm"
-                  style={{ flex: 1, minWidth: 74 }}
-                >
-                  +0.5 sa
-                </button>
-                <button
-                  type="button"
-                  onClick={() => adjustSubjectHours(subj.id, 1.0)}
-                  className="kokiz-btn kokiz-btn-primary kokiz-btn-sm"
-                  style={{ flex: 1, minWidth: 74 }}
-                >
-                  +1 sa
-                </button>
-                <button
-                  type="button"
-                  onClick={() => resetSubjectHours(subj.id)}
-                  className="kokiz-btn kokiz-btn-ghost kokiz-btn-sm"
-                  aria-label="Sıfırla"
-                >
-                  <RotateCcw size={15} />
-                  <span>Sıfırla</span>
-                </button>
-              </div>
-
-              <div className="kokiz-grid-2" style={{ marginTop: 10 }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedEksiklerimSubject(subj.name);
-                    navigate('eksiklerim');
-                  }}
-                  className="kokiz-btn kokiz-btn-outline kokiz-btn-sm"
-                >
-                  <Target size={15} style={{ color: 'var(--amber-bright)' }} />
-                  <span>Eksikleri Gör</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setContinuousTopicPrompt(subj.name);
-                    navigate('akis');
-                  }}
-                  className="kokiz-btn kokiz-btn-outline kokiz-btn-sm"
-                >
-                  <Activity size={15} style={{ color: 'var(--cyan-bright)' }} />
-                  <span>Akış'ta Çalış</span>
-                </button>
-              </div>
-            </div>
-          );
-        })
+            );
+          })}
+        </div>
       )}
 
       {(showAddDialog || editingSubject) && (
@@ -716,15 +720,17 @@ export const ProfilPage: React.FC = () => {
               </p>
             </div>
           ) : (
-            programItems.map((item) => (
-              <StudyProgramRowCard
-                key={item.id}
-                item={item}
-                onToggleCompleted={() => toggleProgramItem(item.id)}
-                onEdit={() => setEditingProgram(item)}
-                onDelete={() => deleteProgramItem(item.id)}
-              />
-            ))
+            <div className="kokiz-row-table">
+              {programItems.map((item) => (
+                <StudyProgramRowCard
+                  key={item.id}
+                  item={item}
+                  onToggleCompleted={() => toggleProgramItem(item.id)}
+                  onEdit={() => setEditingProgram(item)}
+                  onDelete={() => deleteProgramItem(item.id)}
+                />
+              ))}
+            </div>
           )}
         </div>
       )}
@@ -769,15 +775,7 @@ const StudyProgramRowCard: React.FC<{
 }> = ({ item, onToggleCompleted, onEdit, onDelete }) => {
   const isAi = item.source === 'ai';
   return (
-    <div
-      className="kokiz-card"
-      style={{
-        padding: 16,
-        borderColor: item.isCompleted
-          ? 'color-mix(in srgb, var(--success) 45%, transparent)'
-          : 'var(--surface-outline)'
-      }}
-    >
+    <div className="kokiz-row-item">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <AccentTag
@@ -805,7 +803,7 @@ const StudyProgramRowCard: React.FC<{
         type="button"
         onClick={onToggleCompleted}
         style={{
-          marginTop: 10,
+          marginTop: 8,
           width: '100%',
           display: 'flex',
           alignItems: 'flex-start',
@@ -822,10 +820,10 @@ const StudyProgramRowCard: React.FC<{
           {item.isCompleted ? <CheckCircle2 size={21} /> : <Circle size={21} />}
         </span>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink-primary)' }}>
+          <div className="font-headline" style={{ fontSize: 15, fontWeight: 600, color: 'var(--ink-primary)' }}>
             {item.subject} • {item.topic}
           </div>
-          <p style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 4 }}>{item.goalNote}</p>
+          <p style={{ fontSize: 12.5, color: 'var(--ink-secondary)', marginTop: 3 }}>{item.goalNote}</p>
         </div>
       </button>
     </div>

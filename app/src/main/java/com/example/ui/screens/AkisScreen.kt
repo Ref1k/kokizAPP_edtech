@@ -75,6 +75,7 @@ import com.example.ui.components.AccentTag
 import com.example.ui.components.AiDisclaimerStrip
 import com.example.ui.components.GuestTrialInlineBanner
 import com.example.ui.components.KokizCard
+import com.example.ui.components.KokizWordmarkLogo
 import com.example.ui.components.YouTubeTopicVideoCard
 import com.example.ui.components.launchPopularYouTubeSearch
 import com.example.ui.theme.KokizThemeTokens
@@ -913,7 +914,7 @@ private fun ContinuousAkisView(
                                     ) {
                                         OutlinedButton(
                                             onClick = { onOpenQuestionInLab(question) },
-                                            shape = RoundedCornerShape(12.dp),
+                                            shape = RoundedCornerShape(8.dp),
                                             border = BorderStroke(1.dp, colors.surfaceOutline),
                                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                                             modifier = Modifier
@@ -928,7 +929,9 @@ private fun ContinuousAkisView(
                                                 modifier = Modifier.size(18.dp)
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
-                                            Text("kökiz Lab", color = colors.inkPrimary, maxLines = 1)
+                                            KokizWordmarkLogo(height = 14.dp)
+                                            Spacer(modifier = Modifier.width(5.dp))
+                                            Text("Lab", color = colors.inkPrimary, maxLines = 1)
                                         }
 
                                         Button(
@@ -937,7 +940,7 @@ private fun ContinuousAkisView(
                                                 containerColor = colors.violet,
                                                 contentColor = Color.White
                                             ),
-                                            shape = RoundedCornerShape(12.dp),
+                                            shape = RoundedCornerShape(8.dp),
                                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                                             modifier = Modifier
                                                 .weight(1f)

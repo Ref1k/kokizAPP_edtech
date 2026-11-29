@@ -79,6 +79,7 @@ import com.example.data.notifications.KokizNotificationHelper
 import com.example.ui.components.AccentTag
 import com.example.ui.components.AiTransparencyBadge
 import com.example.ui.components.KokizCard
+import com.example.ui.components.KokizWordmarkLogo
 import com.example.ui.components.ProfileAvatarCircle
 import com.example.ui.components.SubjectPieStatusCard
 import com.example.ui.components.SubjectStatusBarCard
@@ -181,11 +182,25 @@ fun ProfilScreen(
                     )
                     Spacer(modifier = Modifier.width(16.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = displayName,
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = colors.inkPrimary
-                        )
+                        if (state.localMember == null && state.isCloudSynced) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                KokizWordmarkLogo(height = 17.dp)
+                                Text(
+                                    text = "Bulut Üyesi",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = colors.inkPrimary
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = displayName,
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = colors.inkPrimary
+                            )
+                        }
                         Spacer(modifier = Modifier.height(4.dp))
                         if (state.localMember != null) {
                             val deptSuffix = if (

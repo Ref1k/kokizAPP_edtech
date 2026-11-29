@@ -67,6 +67,7 @@ import com.example.ui.components.AccentTag
 import com.example.ui.components.AiDisclaimerStrip
 import com.example.ui.components.GuestTrialInlineBanner
 import com.example.ui.components.KokizCard
+import com.example.ui.components.KokizWordmarkLogo
 import com.example.ui.theme.KokizThemeTokens
 import com.example.viewmodel.KokizUiState
 
@@ -112,9 +113,9 @@ fun KokizLabScreen(
                 .padding(horizontal = 20.dp, vertical = 20.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = Color(0xFF080810),
-                border = BorderStroke(1.dp, colors.violet.copy(alpha = 0.34f)),
+                shape = RoundedCornerShape(12.dp),
+                color = Color(0xFF060608),
+                border = BorderStroke(1.dp, colors.cyan.copy(alpha = 0.30f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 148.dp)
@@ -131,7 +132,7 @@ fun KokizLabScreen(
                             .matchParentSize()
                             .background(
                                 Brush.verticalGradient(
-                                    colors = listOf(Color(0x5206060C), Color(0xED050508))
+                                    colors = listOf(Color(0x5206060C), Color(0xF0050508))
                                 )
                             )
                     )
@@ -141,16 +142,20 @@ fun KokizLabScreen(
                             .padding(20.dp)
                     ) {
                         Text(
-                            text = "kökiz Lab • Anonim Bilişsel Analiz",
+                            text = "ANONİM BİLİŞSEL ANALİZ",
                             style = MaterialTheme.typography.labelMedium,
                             color = Color(0xFF7DD3FC)
                         )
                         Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "Akıl Yürütme Laboratuvarı",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = Color(0xFFF8FAFC)
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            KokizWordmarkLogo(height = 24.dp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Lab",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = Color(0xFFF8FAFC)
+                            )
+                        }
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Üç teşhis aracından birini seç ve çalışmak istediğin konuyu yaz; senaryo tam olarak senin seçtiğin konuya göre oluşturulsun.",

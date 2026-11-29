@@ -54,6 +54,7 @@ import com.example.data.model.GuestTrialFeature
 import com.example.ui.components.AccentTag
 import com.example.ui.components.AiDisclaimerStrip
 import com.example.ui.components.GuestTrialInlineBanner
+import com.example.ui.components.KokizWordmarkLogo
 import com.example.ui.theme.KokizThemeTokens
 import com.example.viewmodel.KokizUiState
 
@@ -104,16 +105,20 @@ fun KokizChatScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        KokizWordmarkLogo(height = 24.dp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Sohbet",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = colors.inkPrimary
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
                     AccentTag(
                         text = state.selectedChatRole.badge.uppercase(),
                         accentColor = colors.cyanBright,
                         containerColor = colors.cyanContainer
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "kökiz Sohbet",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = colors.inkPrimary
                     )
                 }
                 IconButton(
@@ -367,11 +372,21 @@ private fun ChatBubbleItem(
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = message.roleTitle.ifBlank { "kökiz Koç" },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.cyanBright
-                        )
+                        if (message.roleTitle.isNotBlank()) {
+                            Text(
+                                text = message.roleTitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.cyanBright
+                            )
+                        } else {
+                            KokizWordmarkLogo(height = 12.dp)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Koç",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.cyanBright
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.height(5.dp))
                 }

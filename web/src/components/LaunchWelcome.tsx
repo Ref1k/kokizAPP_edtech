@@ -3,6 +3,8 @@ import { Activity, ArrowLeft, ArrowRight, FlaskConical, Zap } from 'lucide-react
 import { KokizDestination, UserSubject } from '../types/kokiz';
 import figureArt from '../assets/kokiz_figure_art.jpg';
 import vortexArt from '../assets/kokiz_vortex_art.jpg';
+import milkwayGif from '../assets/milkwayy.gif';
+import { KokizWordmarkImg } from './KokizChrome';
 
 interface StarSpec {
   xFraction: number;
@@ -15,24 +17,30 @@ interface StarSpec {
 
 const INTRO_AREAS = [
   {
+    code: '01',
+    hasBrandPrefix: false,
     title: 'Akış ve Hızlı Tarama',
     subtitle: 'Soruları çözerken hatanın ardındaki kavram yanılgısını anında teşhis et ve adlandır.',
     accent: 'var(--violet-bright)',
-    icon: <Activity size={21} />
+    icon: <Activity size={19} />
   },
   {
-    title: 'kökiz Lab ve 3D Lab',
+    code: '02',
+    hasBrandPrefix: true,
+    title: 'Lab ve 3D Lab',
     subtitle:
       'Beni İkna Et, Nerede Koptun ve Düşünce Otopsisi modlarıyla çalış; kavramları 3 boyutlu incele.',
     accent: 'var(--cyan-bright)',
-    icon: <FlaskConical size={21} />
+    icon: <FlaskConical size={19} />
   },
   {
+    code: '03',
+    hasBrandPrefix: false,
     title: 'Sinaptik, Eksiklerim ve Derslerim',
     subtitle:
       '30 saniyelik pratik turlarla bilgini pekiştir; eksik başlıkları ve ders saatlerini tek yerden takip et.',
     accent: 'var(--amber-bright)',
-    icon: <Zap size={21} />
+    icon: <Zap size={19} />
   }
 ];
 
@@ -67,28 +75,43 @@ export const KokizLaunchWelcomeScreen: React.FC<{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '32px 26px'
+          padding: '32px 24px'
         }}
         data-testid="launch_welcome_screen"
       >
-        {/* Subtle layered vortex depth fading seamlessly into pure black */}
+        {/* Fixed Milky Way GIF + subtle vortex depth fading smoothly into dark balance scrim */}
         <div
           aria-hidden="true"
           style={{
-            position: 'absolute',
+            position: 'fixed',
             inset: 0,
             pointerEvents: 'none',
             overflow: 'hidden'
           }}
         >
           <img
-            src={vortexArt}
+            src={milkwayGif}
             alt=""
             style={{
+              position: 'fixed',
+              inset: 0,
               width: '100%',
               height: '100%',
               objectFit: 'cover',
-              opacity: 0.34,
+              opacity: 0.44
+            }}
+          />
+          <img
+            src={vortexArt}
+            alt=""
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              opacity: 0.24,
+              mixBlendMode: 'screen',
               transform: 'scale(1.08)',
               animation: 'kokizVortexFloat 24s ease-in-out infinite alternate',
               willChange: 'transform'
@@ -99,7 +122,7 @@ export const KokizLaunchWelcomeScreen: React.FC<{
               position: 'absolute',
               inset: 0,
               background:
-                'radial-gradient(circle at 50% 45%, rgba(0,0,0,0.38) 0%, rgba(0,0,0,0.86) 62%, #000000 100%)'
+                'radial-gradient(circle at 50% 45%, rgba(0,0,0,0.44) 0%, rgba(0,0,0,0.84) 64%, rgba(0,0,0,0.96) 100%)'
             }}
           />
         </div>
@@ -109,7 +132,7 @@ export const KokizLaunchWelcomeScreen: React.FC<{
             position: 'relative',
             zIndex: 1,
             width: '100%',
-            maxWidth: 480,
+            maxWidth: 520,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -117,12 +140,25 @@ export const KokizLaunchWelcomeScreen: React.FC<{
             animation: 'kokizSlideUp 580ms cubic-bezier(0.22, 1, 0.36, 1)'
           }}
         >
-          <h1
-            className="font-wordmark"
+          <KokizWordmarkImg height={68} />
+
+          <div
+            className="kokiz-eyebrow"
             style={{
-              fontSize: 'clamp(38px, 7vw, 46px)',
-              lineHeight: '50px',
-              fontWeight: 600,
+              marginTop: 18,
+              color: '#7DD3FC'
+            }}
+          >
+            Kavram Yanılgısı Laboratuvarı
+          </div>
+
+          <h1
+            className="font-headline"
+            style={{
+              marginTop: 8,
+              fontSize: 'clamp(34px, 6.5vw, 44px)',
+              lineHeight: '48px',
+              fontWeight: 700,
               color: '#F8FAFC'
             }}
             data-testid="launch_welcome_title"
@@ -142,10 +178,10 @@ export const KokizLaunchWelcomeScreen: React.FC<{
 
           <p
             style={{
-              marginTop: 18,
+              marginTop: 16,
               fontSize: 15,
-              lineHeight: '25px',
-              color: '#B6B6C9'
+              lineHeight: '24px',
+              color: '#C7C9DA'
             }}
             data-testid="launch_welcome_summary"
           >
@@ -156,7 +192,7 @@ export const KokizLaunchWelcomeScreen: React.FC<{
             type="button"
             onClick={() => setStage(1)}
             className="kokiz-btn kokiz-btn-primary kokiz-btn-lg"
-            style={{ width: '100%', marginTop: 38, height: 56 }}
+            style={{ width: '100%', maxWidth: 380, marginTop: 34, height: 56 }}
             data-testid="launch_welcome_cta"
           >
             <span>Devam Et</span>
@@ -183,11 +219,41 @@ export const KokizLaunchWelcomeScreen: React.FC<{
         data-testid="guided_onboarding_flow"
       >
         <div
+          aria-hidden="true"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            pointerEvents: 'none',
+            overflow: 'hidden'
+          }}
+        >
+          <img
+            src={milkwayGif}
+            alt=""
+            style={{
+              position: 'fixed',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              opacity: 0.3
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: 'rgba(4, 4, 10, 0.78)'
+            }}
+          />
+        </div>
+
+        <div
           style={{
             position: 'relative',
             zIndex: 1,
             width: '100%',
-            maxWidth: 580,
+            maxWidth: 720,
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
@@ -196,83 +262,107 @@ export const KokizLaunchWelcomeScreen: React.FC<{
           }}
         >
           <div>
-            {/* Geometric figure depth showcase card */}
+            {/* Two-column top balance showcase */}
             <div
               className="kokiz-art-banner"
               style={{
-                height: 146,
                 marginBottom: 20,
-                borderColor: '#242432',
-                display: 'flex',
-                alignItems: 'flex-end',
-                padding: '18px 20px'
+                borderColor: 'rgba(139, 92, 246, 0.28)',
+                padding: '22px 24px'
               }}
             >
               <img
                 src={figureArt}
                 alt="kökiz akıl yürütme katmanı"
                 className="kokiz-art-banner-img"
-                style={{ objectPosition: 'center 26%', opacity: 0.72 }}
+                style={{ objectPosition: 'center 26%', opacity: 0.56 }}
               />
               <div className="kokiz-art-banner-scrim" />
-              <div className="kokiz-art-banner-body">
-                <h2
-                  className="font-wordmark"
+              <div className="kokiz-art-banner-body kokiz-hero-split" style={{ gap: 20 }}>
+                <div>
+                  <div className="kokiz-eyebrow" style={{ color: '#7DD3FC', marginBottom: 8 }}>
+                    Çalışma Mantığı
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                    <KokizWordmarkImg height={42} />
+                    <h2
+                      className="font-headline"
+                      style={{
+                        fontSize: 'clamp(22px, 4vw, 28px)',
+                        lineHeight: '32px',
+                        fontWeight: 700,
+                        color: '#F8FAFC'
+                      }}
+                    >
+                      ne işe yarar?
+                    </h2>
+                  </div>
+                </div>
+                <p
                   style={{
-                    fontSize: 'clamp(26px, 5.5vw, 32px)',
-                    lineHeight: '38px',
-                    fontWeight: 600,
-                    color: '#F8FAFC'
+                    fontSize: 14,
+                    lineHeight: '22px',
+                    color: '#D4D6E4'
                   }}
                 >
-                  kökiz ne işe yarar?
-                </h2>
+                  kökiz, yanlış cevabı yalnızca işaretlemek yerine hatanın kaynağındaki gizli
+                  varsayımı bulur, kavram yanılgısını adlandırır ve somut karşı örneklerle kalıcı
+                  olarak onarır.
+                </p>
               </div>
             </div>
 
-            <p
+            {/* Hairline-divided rows for the 3 core areas */}
+            <div
+              className="kokiz-row-table"
               style={{
-                fontSize: 15,
-                lineHeight: '24px',
-                color: '#A8A8BD'
+                background: 'rgba(9, 9, 13, 0.84)',
+                borderColor: '#1e1e26'
               }}
             >
-              kökiz, yanlış cevabı yalnızca işaretlemek yerine hatanın kaynağındaki gizli varsayımı bulur,
-              kavram yanılgısını adlandırır ve somut karşı örneklerle kalıcı olarak onarır.
-            </p>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 20 }}>
               {INTRO_AREAS.map((area) => (
                 <div
                   key={area.title}
+                  className="kokiz-row-item"
                   style={{
-                    background: '#0C0C10',
-                    border: '1px solid #22222C',
-                    borderRadius: 18,
-                    padding: 16,
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 14
+                    borderBottomColor: '#1e1e26',
+                    display: 'grid',
+                    gridTemplateColumns: '36px 34px minmax(0, 1fr)',
+                    gap: 12,
+                    alignItems: 'center'
                   }}
                 >
+                  <span
+                    className="font-mono"
+                    style={{ fontSize: 12, fontWeight: 600, color: '#8e8ea0' }}
+                  >
+                    {area.code}
+                  </span>
                   <div
                     style={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: 12,
-                      background: `color-mix(in srgb, ${area.accent} 14%, transparent)`,
+                      width: 34,
+                      height: 34,
+                      borderRadius: 8,
+                      background: `color-mix(in srgb, ${area.accent} 16%, transparent)`,
                       color: area.accent,
                       display: 'flex',
                       alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0
+                      justifyContent: 'center'
                     }}
                   >
                     {area.icon}
                   </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 15, fontWeight: 600, color: '#F8FAFC' }}>{area.title}</div>
-                    <p style={{ marginTop: 4, fontSize: 13.5, lineHeight: '20px', color: '#A1A1B5' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      {area.hasBrandPrefix && <KokizWordmarkImg height={16} />}
+                      <span
+                        className="font-headline"
+                        style={{ fontSize: 15, fontWeight: 700, color: '#F8FAFC' }}
+                      >
+                        {area.title}
+                      </span>
+                    </div>
+                    <p style={{ marginTop: 3, fontSize: 13, lineHeight: '19px', color: '#A9ACC0' }}>
                       {area.subtitle}
                     </p>
                   </div>
@@ -287,8 +377,8 @@ export const KokizLaunchWelcomeScreen: React.FC<{
               onClick={() => setStage(0)}
               className="kokiz-btn kokiz-btn-outline"
               style={{
-                height: 54,
-                borderRadius: 16,
+                height: 52,
+                borderRadius: 8,
                 borderColor: '#2E2E3A',
                 color: '#F8FAFC'
               }}
@@ -302,7 +392,7 @@ export const KokizLaunchWelcomeScreen: React.FC<{
               type="button"
               onClick={() => setStage(2)}
               className="kokiz-btn kokiz-btn-primary kokiz-btn-lg"
-              style={{ flex: 1, height: 54, borderRadius: 16 }}
+              style={{ flex: 1, height: 52, borderRadius: 8 }}
               data-testid="intro_continue_cta"
             >
               <span>Devam Et</span>
@@ -380,15 +470,14 @@ const StarryCrescentEntryStage: React.FC<{ onStartApp: () => void }> = ({ onStar
     const drawFrame = (nowMs: number) => {
       const w = window.innerWidth;
       const h = window.innerHeight;
-      ctx.fillStyle = '#000000';
-      ctx.fillRect(0, 0, w, h);
+      ctx.clearRect(0, 0, w, h);
 
       const tSec = (nowMs - startMs) / 1000;
       for (const star of stars) {
         const pulse = prefersReducedMotion
           ? 0.8
           : 0.55 + 0.45 * Math.sin(tSec * 1.3 * star.speedFactor + star.phaseRad);
-        const alpha = Math.max(0.12, Math.min(0.96, star.baseAlpha * pulse));
+        const alpha = Math.max(0.14, Math.min(0.96, star.baseAlpha * pulse));
         ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(star.xFraction * w, star.yFraction * h, star.radius, 0, Math.PI * 2);
@@ -457,8 +546,8 @@ const StarryCrescentEntryStage: React.FC<{ onStartApp: () => void }> = ({ onStar
       }}
       data-testid="starry_crescent_screen"
     >
-      <canvas
-        ref={canvasRef}
+      {/* Fixed Milky Way GIF + dark balance scrim beneath twinkling white stars */}
+      <div
         aria-hidden="true"
         style={{
           position: 'fixed',
@@ -466,12 +555,44 @@ const StarryCrescentEntryStage: React.FC<{ onStartApp: () => void }> = ({ onStar
           pointerEvents: 'none',
           zIndex: 0
         }}
+      >
+        <img
+          src={milkwayGif}
+          alt=""
+          style={{
+            position: 'fixed',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            opacity: 0.38
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background:
+              'radial-gradient(circle at 50% 48%, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0.82) 72%, rgba(0,0,0,0.95) 100%)'
+          }}
+        />
+      </div>
+
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        style={{
+          position: 'fixed',
+          inset: 0,
+          pointerEvents: 'none',
+          zIndex: 1
+        }}
       />
 
       <div
         style={{
           position: 'relative',
-          zIndex: 1,
+          zIndex: 2,
           minHeight: 'calc(100vh + 160px)',
           width: '100%',
           display: 'flex',
@@ -479,7 +600,7 @@ const StarryCrescentEntryStage: React.FC<{ onStartApp: () => void }> = ({ onStar
           alignItems: 'center'
         }}
       >
-        {/* Full viewport centerpiece: pure white crescent behind ONLY "kökiz" */}
+        {/* Full viewport centerpiece: pure white crescent behind kökiz PNG wordmark */}
         <div
           style={{
             position: 'sticky',
@@ -496,7 +617,7 @@ const StarryCrescentEntryStage: React.FC<{ onStartApp: () => void }> = ({ onStar
           <div
             style={{
               position: 'relative',
-              width: 240,
+              width: 268,
               height: 240,
               display: 'flex',
               alignItems: 'center',
@@ -521,7 +642,13 @@ const StarryCrescentEntryStage: React.FC<{ onStartApp: () => void }> = ({ onStar
               height="210"
               viewBox="0 0 210 210"
               aria-hidden="true"
-              style={{ position: 'absolute', inset: '15px', pointerEvents: 'none' }}
+              style={{
+                position: 'absolute',
+                left: '50%',
+                top: '50%',
+                transform: 'translate(-50%, -50%)',
+                pointerEvents: 'none'
+              }}
             >
               <defs>
                 <mask id="kokiz-crescent-mask">
@@ -533,26 +660,21 @@ const StarryCrescentEntryStage: React.FC<{ onStartApp: () => void }> = ({ onStar
               <circle cx="105" cy="105" r="82" fill="#FFFFFF" mask="url(#kokiz-crescent-mask)" />
             </svg>
 
-            <h1
-              className="font-wordmark"
+            <div
               style={{
                 position: 'relative',
                 zIndex: 2,
-                fontSize: 'clamp(56px, 11vw, 66px)',
-                lineHeight: '72px',
-                fontWeight: 600,
-                letterSpacing: '-1.2px',
-                color: '#FFFFFF',
-                textShadow: '0 3px 18px rgba(0, 0, 0, 0.92), 0 0 8px rgba(0, 0, 0, 0.85)',
-                margin: 0
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                filter: 'drop-shadow(0 6px 24px rgba(0, 0, 0, 0.92))'
               }}
-              data-testid="starry_kokiz_wordmark"
             >
-              kökiz
-            </h1>
+              <KokizWordmarkImg height={76} testId="starry_kokiz_wordmark" />
+            </div>
           </div>
 
-          {/* Minimal scroll cue hairline before reveal (no text clutter or badges) */}
+          {/* Minimal scroll cue hairline before reveal */}
           <div
             aria-hidden="true"
             style={{

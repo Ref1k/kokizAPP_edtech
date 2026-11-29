@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -84,6 +86,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -101,6 +104,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.local.LocalMemberProfile
@@ -109,9 +114,37 @@ import com.example.data.model.EducationLevel
 import com.example.data.model.KokizDestination
 import com.example.data.model.KokizThemeMode
 import com.example.data.model.LegalDocumentType
+import com.example.ui.theme.KokizMonoFontFamily
 import com.example.ui.theme.KokizThemeTokens
 import com.example.ui.theme.KokizWordmarkFontFamily
 import com.google.firebase.FirebaseApp
+import kotlin.math.roundToInt
+
+@Composable
+fun KokizWordmarkLogo(
+    height: Dp,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = "kökiz"
+) {
+    val imgHeight = height * 1.26f
+    val imgWidth = imgHeight * (869f / 287f)
+    Box(
+        modifier = modifier
+            .height(height)
+            .width(height * 3.56f)
+            .clipToBounds(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.img_kokiz_wordmark),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier
+                .requiredSize(width = imgWidth, height = imgHeight)
+                .offset { IntOffset(0, -(height.toPx() * 0.035f).roundToInt()) }
+        )
+    }
+}
 
 @Composable
 fun KokizBackdrop(
@@ -121,17 +154,17 @@ fun KokizBackdrop(
     val colors = KokizThemeTokens.colors
     val isPureBlack = colors.themeMode == KokizThemeMode.PURE_BLACK
     val vortexAlpha = when (colors.themeMode) {
-        KokizThemeMode.PURE_BLACK -> 0.14f
-        KokizThemeMode.WARM_LINEN -> 0.045f
-        KokizThemeMode.LIGHT -> 0.035f
+        KokizThemeMode.PURE_BLACK -> 0.09f
+        KokizThemeMode.WARM_LINEN -> 0.04f
+        KokizThemeMode.LIGHT -> 0.03f
     }
     val violetGlowAlpha = when (colors.themeMode) {
-        KokizThemeMode.PURE_BLACK -> 0.05f
+        KokizThemeMode.PURE_BLACK -> 0.035f
         KokizThemeMode.WARM_LINEN -> 0.06f
         KokizThemeMode.LIGHT -> 0.08f
     }
     val cyanGlowAlpha = when (colors.themeMode) {
-        KokizThemeMode.PURE_BLACK -> 0.03f
+        KokizThemeMode.PURE_BLACK -> 0.02f
         KokizThemeMode.WARM_LINEN -> 0.045f
         KokizThemeMode.LIGHT -> 0.06f
     }
@@ -240,24 +273,25 @@ fun KokizTopBar(
                         )
                     }
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = if (currentDestination == KokizDestination.ANA_MENU) {
-                            "kökiz"
-                        } else {
-                            currentDestination.label
-                        },
-                        style = if (currentDestination == KokizDestination.ANA_MENU) {
-                            MaterialTheme.typography.titleLarge.copy(
-                                fontFamily = KokizWordmarkFontFamily,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        } else {
-                            MaterialTheme.typography.titleLarge
-                        },
-                        color = colors.inkPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (currentDestination == KokizDestination.ANA_MENU) {
+                        KokizWordmarkLogo(height = 23.dp)
+                    } else {
+                        KokizWordmarkLogo(height = 17.dp)
+                        Text(
+                            text = " / ",
+                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = KokizMonoFontFamily),
+                            color = colors.inkTertiary,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = currentDestination.label,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.inkPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.width(6.dp))
@@ -292,7 +326,7 @@ fun KokizTopBar(
                     if (isSignedIn) {
                         OutlinedButton(
                             onClick = onOpenProfileClick,
-                            shape = RoundedCornerShape(22.dp),
+                            shape = RoundedCornerShape(8.dp),
                             border = BorderStroke(1.dp, colors.cyan.copy(alpha = 0.45f)),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             modifier = Modifier.testTag("member_status_button")
@@ -333,12 +367,12 @@ fun KokizTopBar(
                         }
                         Button(
                             onClick = onSignUpClick,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(8.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.violet,
                                 contentColor = Color.White
                             ),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("top_sign_up_button")
@@ -353,9 +387,9 @@ fun KokizTopBar(
                         }
                         OutlinedButton(
                             onClick = onSignInClick,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(8.dp),
                             border = BorderStroke(1.dp, colors.surfaceOutline),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 8.dp),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("top_sign_in_button")
@@ -435,46 +469,20 @@ fun KokizDrawerSheetContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(colors.violetContainer)
-                            .border(1.dp, colors.violet.copy(alpha = 0.28f), RoundedCornerShape(14.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "k",
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                fontFamily = KokizWordmarkFontFamily,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = colors.violetBright
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = "kökiz",
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                fontFamily = KokizWordmarkFontFamily,
-                                fontWeight = FontWeight.SemiBold
-                            ),
-                            color = colors.inkPrimary
-                        )
-                        Text(
-                            text = when {
-                                localMember != null -> localMember.fullName
-                                isCloudSynced -> "Bulut Üyeliği Aktif"
-                                else -> "Misafir Deneme Modu"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isSignedIn) colors.cyanBright else colors.amberBright,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                Column(modifier = Modifier.weight(1f)) {
+                    KokizWordmarkLogo(height = 25.dp)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = when {
+                            localMember != null -> localMember.fullName
+                            isCloudSynced -> "Bulut Üyeliği Aktif"
+                            else -> "Misafir Deneme Modu"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isSignedIn) colors.cyanBright else colors.amberBright,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 IconButton(
                     onClick = onCloseDrawer,
@@ -488,9 +496,9 @@ fun KokizDrawerSheetContent(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider(color = colors.surfaceOutlineSubtle)
             Spacer(modifier = Modifier.height(14.dp))
+            HorizontalDivider(color = colors.surfaceOutlineSubtle)
+            Spacer(modifier = Modifier.height(12.dp))
 
             drawerItems.forEach { item ->
                 val selected = currentDestination == item.destination
@@ -510,13 +518,13 @@ fun KokizDrawerSheetContent(
                             if (item.destination == KokizDestination.EKSIKLERIM && activeGapCount > 0) {
                                 Surface(
                                     color = colors.amberContainer,
-                                    shape = RoundedCornerShape(10.dp)
+                                    shape = RoundedCornerShape(6.dp)
                                 ) {
                                     Text(
                                         text = activeGapCount.toString(),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = colors.amberBright,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                     )
                                 }
                             }
@@ -537,23 +545,23 @@ fun KokizDrawerSheetContent(
                         unselectedContainerColor = Color.Transparent,
                         unselectedTextColor = colors.inkSecondary
                     ),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
-                        .padding(vertical = 3.dp)
+                        .padding(vertical = 2.dp)
                         .testTag(item.testTag)
                 )
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
-            HorizontalDivider(color = colors.surfaceOutlineSubtle)
             Spacer(modifier = Modifier.height(16.dp))
+            HorizontalDivider(color = colors.surfaceOutlineSubtle)
+            Spacer(modifier = Modifier.height(14.dp))
 
             Surface(
                 color = colors.surfaceCard,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(10.dp),
                 border = BorderStroke(1.dp, colors.surfaceOutlineSubtle)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Rounded.Shield,
@@ -581,7 +589,7 @@ fun KokizDrawerSheetContent(
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedButton(
                         onClick = onOpenAuthSheet,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(8.dp),
                         border = BorderStroke(1.dp, colors.violet.copy(alpha = 0.5f)),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -682,11 +690,23 @@ fun KokizAuthSheet(
                     )
                     Spacer(modifier = Modifier.width(14.dp))
                     Column {
-                        Text(
-                            text = localMember?.fullName ?: "kökiz Bulut Üyesi",
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = colors.inkPrimary
-                        )
+                        if (localMember != null) {
+                            Text(
+                                text = localMember.fullName,
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = colors.inkPrimary
+                            )
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                KokizWordmarkLogo(height = 18.dp)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Bulut Üyesi",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = colors.inkPrimary
+                                )
+                            }
+                        }
                         if (localMember != null) {
                             Text(
                                 text = "${localMember.educationLevel.displayLabel} • ${localMember.age} yaş",
@@ -713,7 +733,7 @@ fun KokizAuthSheet(
 
                 Surface(
                     color = colors.surfaceCard,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(10.dp),
                     border = BorderStroke(1.dp, colors.surfaceOutlineSubtle)
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
@@ -749,7 +769,7 @@ fun KokizAuthSheet(
                 OutlinedButton(
                     onClick = onOpenProfile,
                     border = BorderStroke(1.dp, colors.cyan.copy(alpha = 0.5f)),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
@@ -771,7 +791,7 @@ fun KokizAuthSheet(
                         onClick = onGoogleSignIn,
                         enabled = !isLoading,
                         border = BorderStroke(1.dp, colors.surfaceOutline),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(8.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
@@ -788,7 +808,7 @@ fun KokizAuthSheet(
                         containerColor = colors.danger,
                         contentColor = Color.White
                     ),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp)
@@ -806,8 +826,8 @@ fun KokizAuthSheet(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(8.dp))
                             .background(colors.violetContainer),
                         contentAlignment = Alignment.Center
                     ) {
@@ -823,15 +843,23 @@ fun KokizAuthSheet(
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
-                        Text(
-                            text = if (activeTab == AuthSheetTab.REGISTER) {
-                                "kökiz'e Ücretsiz Katıl"
-                            } else {
-                                "Hesabına Giriş Yap"
-                            },
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = colors.inkPrimary
-                        )
+                        if (activeTab == AuthSheetTab.REGISTER) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                KokizWordmarkLogo(height = 18.dp)
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "'e Ücretsiz Katıl",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    color = colors.inkPrimary
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = "Hesabına Giriş Yap",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = colors.inkPrimary
+                            )
+                        }
                         Text(
                             text = "Sınırsız öğrenme • Anonim yapay zekâ koruması",
                             style = MaterialTheme.typography.labelSmall,
@@ -842,17 +870,11 @@ fun KokizAuthSheet(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Soft Segmented Tab Switcher
-                Surface(
-                    color = colors.obsidianBase,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, colors.surfaceOutlineSubtle)
-                ) {
+                // Underline Tab Switcher (skills.sh style)
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         AuthTabPill(
                             label = "Üye Ol",
@@ -875,6 +897,7 @@ fun KokizAuthSheet(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    HorizontalDivider(color = colors.surfaceOutlineSubtle)
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -1215,10 +1238,10 @@ fun KokizAuthSheet(
                         containerColor = colors.violet,
                         contentColor = Color.White
                     ),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .height(50.dp)
                         .testTag("auth_primary_submit_button")
                 ) {
                     if (isLoading) {
@@ -1278,7 +1301,7 @@ fun KokizAuthSheet(
                     OutlinedButton(
                         onClick = onGoogleSignIn,
                         enabled = !isLoading,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(8.dp),
                         border = BorderStroke(1.dp, colors.surfaceOutline),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1328,22 +1351,26 @@ private fun AuthTabPill(
     modifier: Modifier = Modifier
 ) {
     val colors = KokizThemeTokens.colors
-    Surface(
-        onClick = onClick,
-        color = if (selected) colors.violetContainer else Color.Transparent,
-        shape = RoundedCornerShape(10.dp),
-        border = if (selected) BorderStroke(1.dp, colors.violet.copy(alpha = 0.55f)) else null,
+    Column(
         modifier = modifier
             .height(44.dp)
-            .testTag(testTag)
+            .clickable(onClick = onClick)
+            .testTag(testTag),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.titleSmall,
-                color = if (selected) colors.inkPrimary else colors.inkTertiary
-            )
-        }
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleSmall,
+            color = if (selected) colors.inkPrimary else colors.inkTertiary
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(if (selected) colors.violetBright else Color.Transparent)
+        )
     }
 }
 
@@ -1357,10 +1384,10 @@ fun KokizCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(12.dp),
         color = containerColor,
         border = BorderStroke(1.dp, borderColor),
-        tonalElevation = 1.dp
+        tonalElevation = 0.dp
     ) {
         Column(
             modifier = Modifier.padding(contentPadding),
@@ -1379,8 +1406,8 @@ fun AccentTag(
     Surface(
         modifier = modifier,
         color = containerColor,
-        shape = RoundedCornerShape(50),
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.22f))
+        shape = RoundedCornerShape(6.dp),
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.25f))
     ) {
         Text(
             text = text,
@@ -1388,7 +1415,7 @@ fun AccentTag(
             color = accentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp)
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
 }

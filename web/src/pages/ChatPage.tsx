@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Calendar, Lock, RefreshCw, Send, Sparkles, Trash2, Volume2 } from 'lucide-react';
 import { useKokiz } from '../context/KokizContext';
-import { AiDisclaimerStrip } from '../components/KokizChrome';
+import { AiDisclaimerStrip, KokizWordmarkImg } from '../components/KokizChrome';
 import { GuestTrialInlineBanner } from '../components/LegalSecurity';
 import { kokizAudio } from '../services/audio';
 import { CHAT_ROLE_META, ChatRoleKey } from '../types/kokiz';
@@ -44,29 +44,34 @@ export const ChatPage: React.FC = () => {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {/* Header & Clear */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <h1
-            className="font-headline"
-            style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink-primary)' }}
-          >
-            kökiz Sohbet
-          </h1>
-          <p style={{ fontSize: 12.5, color: 'var(--ink-tertiary)', marginTop: 2 }}>
+      <div className="kokiz-header-split" style={{ paddingBottom: 10 }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <KokizWordmarkImg height={30} />
+            <h1
+              className="font-headline"
+              style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink-primary)' }}
+            >
+              Sohbet
+            </h1>
+          </div>
+          <p className="kokiz-eyebrow" style={{ color: 'var(--cyan-bright)', marginTop: 4 }}>
             {CHAT_ROLE_META[chatRole].title}
           </p>
         </div>
-        <button
-          type="button"
-          className="kokiz-icon-btn"
-          onClick={clearChatHistory}
-          aria-label="Sohbeti temizle"
-          data-testid="chat_clear_button"
-        >
-          <Trash2 size={19} style={{ color: 'var(--ink-tertiary)' }} />
-        </button>
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <button
+            type="button"
+            className="kokiz-icon-btn"
+            onClick={clearChatHistory}
+            aria-label="Sohbeti temizle"
+            data-testid="chat_clear_button"
+          >
+            <Trash2 size={19} style={{ color: 'var(--ink-tertiary)' }} />
+          </button>
+        </div>
       </div>
 
       {/* Role Chips */}
@@ -118,7 +123,7 @@ export const ChatPage: React.FC = () => {
                 style={{
                   maxWidth: '88%',
                   padding: '11px 14px',
-                  borderRadius: msg.isFromUser ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                  borderRadius: msg.isFromUser ? '12px 12px 4px 12px' : '12px 12px 12px 4px',
                   background: msg.isError
                     ? 'var(--danger-container)'
                     : msg.isFromUser
@@ -140,9 +145,18 @@ export const ChatPage: React.FC = () => {
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <Sparkles size={14} style={{ color: 'var(--cyan-bright)' }} />
-                      <span className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--cyan-bright)' }}>
-                        {msg.roleTitle || 'kökiz Koç'}
-                      </span>
+                      {msg.roleTitle ? (
+                        <span className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--cyan-bright)' }}>
+                          {msg.roleTitle}
+                        </span>
+                      ) : (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                          <KokizWordmarkImg height={13} />
+                          <span className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--cyan-bright)' }}>
+                            Koç
+                          </span>
+                        </span>
+                      )}
                     </div>
                     {msg.text.trim().length > 0 && (
                       <button

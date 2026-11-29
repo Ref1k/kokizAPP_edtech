@@ -32,33 +32,33 @@
 
 [data-theme='pure_black'] {
   --bg-deep: #000000;
-  --bg-base: #050505;
-  --bg-secondary: #0a0a0d;
-  --surface-card: #101014;
-  --surface-elevated: #16161c;
-  --surface-highlight: #1f1f28;
-  --surface-outline: #343442;
-  --surface-outline-subtle: #22222c;
+  --bg-base: #030305;
+  --bg-secondary: #08080b;
+  --surface-card: #09090d;
+  --surface-elevated: #101016;
+  --surface-highlight: #191922;
+  --surface-outline: #2e2e3a;
+  --surface-outline-subtle: #1e1e26;
   --violet: #8b5cf6;
   --violet-bright: #c4b5fd;
-  --violet-container: #1e1638;
+  --violet-container: #1b1332;
   --cyan: #38bdf8;
   --cyan-bright: #7dd3fc;
-  --cyan-container: #0b2233;
+  --cyan-container: #091d2b;
   --amber: #f59e0b;
   --amber-bright: #fcd34d;
-  --amber-container: #2b1d08;
+  --amber-container: #261907;
   --success: #34d399;
-  --success-container: #09291e;
+  --success-container: #08241a;
   --danger: #fb7185;
-  --danger-container: #33101b;
+  --danger-container: #2e0d17;
   --ink-primary: #ffffff;
-  --ink-secondary: #e0e0ea;
-  --ink-tertiary: #a6a6b8;
+  --ink-secondary: #dcdce6;
+  --ink-tertiary: #8e8ea0;
   --topbar-bg: rgba(0, 0, 0, 0.94);
-  --backdrop-gradient: linear-gradient(180deg, #000000 0%, #050505 50%, #000000 100%);
-  --backdrop-glow-violet: radial-gradient(circle at 50% 6%, rgba(139, 92, 246, 0.05) 0%, transparent 56%);
-  --backdrop-glow-cyan: radial-gradient(circle at 88% 68%, rgba(56, 189, 248, 0.03) 0%, transparent 48%);
+  --backdrop-gradient: linear-gradient(180deg, #000000 0%, #020204 55%, #000000 100%);
+  --backdrop-glow-violet: radial-gradient(circle at 50% 4%, rgba(139, 92, 246, 0.04) 0%, transparent 52%);
+  --backdrop-glow-cyan: radial-gradient(circle at 88% 68%, rgba(56, 189, 248, 0.025) 0%, transparent 45%);
 }
 
 [data-theme='light'] {
@@ -118,7 +118,8 @@ h2,
 h3,
 h4 {
   margin: 0;
-  font-family: 'Nunito', 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Space Grotesk', 'Plus Jakarta Sans', system-ui, sans-serif;
+  letter-spacing: -0.025em;
 }
 
 p {
@@ -126,11 +127,13 @@ p {
 }
 
 .font-wordmark {
-  font-family: 'Fraunces', Georgia, serif;
+  font-family: 'Space Grotesk', 'Plus Jakarta Sans', system-ui, sans-serif;
+  letter-spacing: -0.025em;
 }
 
 .font-headline {
-  font-family: 'Nunito', 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Space Grotesk', 'Plus Jakarta Sans', system-ui, sans-serif;
+  letter-spacing: -0.018em;
 }
 
 .font-body {
@@ -139,9 +142,50 @@ p {
 
 .font-mono {
   font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
 }
 
-/* KokizBackdrop: matches Android KokizChrome.kt gradient + dual radial ambient glows + layered vortex depth */
+.kokiz-eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* Wordmark PNG framing: cleanly hides tiny dark subtext baked at the bottom edge */
+.kokiz-wordmark-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  line-height: 0;
+  flex-shrink: 0;
+}
+
+.kokiz-wordmark-img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  clip-path: inset(4% 3% 18% 3%);
+  margin-bottom: -5%;
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.55));
+}
+
+[data-theme='warm_linen'] .kokiz-topbar .kokiz-wordmark-img,
+[data-theme='warm_linen'] .kokiz-drawer .kokiz-wordmark-img,
+[data-theme='warm_linen'] .kokiz-sheet .kokiz-wordmark-img,
+[data-theme='warm_linen'] .kokiz-row-table .kokiz-wordmark-img,
+[data-theme='light'] .kokiz-topbar .kokiz-wordmark-img,
+[data-theme='light'] .kokiz-drawer .kokiz-wordmark-img,
+[data-theme='light'] .kokiz-sheet .kokiz-wordmark-img,
+[data-theme='light'] .kokiz-row-table .kokiz-wordmark-img {
+  filter: drop-shadow(0 1px 3px rgba(15, 23, 42, 0.35));
+}
+
+/* KokizBackdrop: fixed Milky Way GIF + subtle vortex depth + crisp skills.sh dark contrast */
 .kokiz-backdrop {
   position: relative;
   min-height: 100vh;
@@ -162,30 +206,80 @@ p {
   overflow: hidden;
 }
 
-.kokiz-depth-vortex-img {
+.kokiz-gif-backdrop-img {
+  position: fixed;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center;
-  opacity: 0.14;
+  opacity: 0.24;
+  pointer-events: none;
+  transform: translate3d(0, 0, 0);
+}
+
+[data-theme='warm_linen'] .kokiz-gif-backdrop-img {
+  opacity: 0.09;
+  filter: sepia(0.28) contrast(0.95);
+}
+
+[data-theme='light'] .kokiz-gif-backdrop-img {
+  opacity: 0.075;
+  filter: saturate(0.75) contrast(0.92);
+}
+
+.kokiz-depth-vortex-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: 0.08;
   transform: scale(1.06) translate3d(0, 0, 0);
   will-change: transform, opacity;
   animation: kokizVortexFloat 28s ease-in-out infinite alternate;
-  filter: saturate(1.08);
+  filter: saturate(1.04);
+  mix-blend-mode: screen;
 }
 
 [data-theme='warm_linen'] .kokiz-depth-vortex-img {
-  opacity: 0.055;
+  opacity: 0.035;
+  mix-blend-mode: multiply;
 }
 
 [data-theme='light'] .kokiz-depth-vortex-img {
-  opacity: 0.045;
+  opacity: 0.03;
+  mix-blend-mode: multiply;
 }
 
 .kokiz-depth-scrim {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 50% 30%, transparent 10%, var(--bg-deep) 88%);
+  background: radial-gradient(
+    circle at 50% 24%,
+    rgba(0, 0, 0, 0.56) 0%,
+    rgba(0, 0, 0, 0.80) 60%,
+    rgba(0, 0, 0, 0.94) 100%
+  );
+}
+
+[data-theme='warm_linen'] .kokiz-depth-scrim {
+  background: radial-gradient(
+    circle at 50% 28%,
+    rgba(250, 246, 238, 0.72) 0%,
+    rgba(245, 239, 228, 0.88) 62%,
+    rgba(245, 239, 228, 0.97) 100%
+  );
+}
+
+[data-theme='light'] .kokiz-depth-scrim {
+  background: radial-gradient(
+    circle at 50% 28%,
+    rgba(248, 249, 253, 0.74) 0%,
+    rgba(244, 246, 251, 0.90) 62%,
+    rgba(244, 246, 251, 0.97) 100%
+  );
 }
 
 .kokiz-backdrop-content {
@@ -197,13 +291,13 @@ p {
   min-height: 100vh;
 }
 
-/* Layered artwork banners with guaranteed dark scrim readability */
+/* Layered artwork banners with sharp skills.sh framing */
 .kokiz-art-banner {
   position: relative;
   overflow: hidden;
-  border-radius: 22px;
+  border-radius: 12px;
   border: 1px solid var(--surface-outline-subtle);
-  background: #07070c;
+  background: #060608;
 }
 
 .kokiz-art-banner-img {
@@ -227,9 +321,9 @@ p {
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgba(6, 6, 12, 0.38) 0%,
-    rgba(6, 6, 12, 0.72) 55%,
-    rgba(6, 6, 12, 0.92) 100%
+    rgba(5, 5, 8, 0.48) 0%,
+    rgba(5, 5, 8, 0.82) 55%,
+    rgba(5, 5, 8, 0.96) 100%
   );
   pointer-events: none;
 }
@@ -241,29 +335,30 @@ p {
 
 .kokiz-page-enter {
   width: 100%;
-  animation: kokizPageEnter 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: kokizPageEnter 280ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity, transform;
 }
 
-/* Android TopBar */
+/* TopBar matching skills.sh clean hairline header */
 .kokiz-topbar {
   position: sticky;
   top: 0;
   z-index: 30;
   width: 100%;
   background: var(--topbar-bg);
-  backdrop-filter: blur(12px);
+  backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--surface-outline-subtle);
 }
 
 .kokiz-topbar-inner {
   width: 100%;
-  max-width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 10px;
+  padding: 6px 14px;
 }
 
 .kokiz-icon-btn {
@@ -272,7 +367,7 @@ p {
   justify-content: center;
   width: 48px;
   height: 48px;
-  border-radius: 999px;
+  border-radius: 8px;
   border: none;
   background: transparent;
   color: var(--ink-primary);
@@ -285,7 +380,7 @@ p {
   background: var(--surface-highlight);
 }
 
-/* Single centered 660px Android phone/tablet canvas */
+/* Responsive centered canvas up to 940px on tablet/desktop, 100% fluid on mobile */
 .kokiz-main-scroll {
   flex: 1;
   width: 100%;
@@ -295,14 +390,14 @@ p {
 
 .kokiz-content {
   width: 100%;
-  max-width: 660px;
-  padding: 20px 22px 44px;
+  max-width: 940px;
+  padding: 24px 24px 52px;
   display: flex;
   flex-direction: column;
 }
 
 .kokiz-content-wide {
-  max-width: 680px;
+  max-width: 980px;
 }
 
 .kokiz-content-fullbleed {
@@ -310,33 +405,131 @@ p {
   flex: 1;
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - 66px);
+  min-height: calc(100vh - 64px);
 }
 
-/* Cards matching KokizCard (22dp radius, 20dp padding) */
+/* Balanced 2-column Hero & Page Header splits */
+.kokiz-hero-split {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+}
+
+.kokiz-header-split {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.85fr);
+  gap: 18px;
+  align-items: end;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--surface-outline-subtle);
+}
+
+/* Sharp skills.sh surfaces with crisp 1px hairlines */
 .kokiz-card {
   width: 100%;
-  background: var(--surface-card);
+  background: color-mix(in srgb, var(--surface-card) 88%, transparent);
+  backdrop-filter: blur(12px);
   border: 1px solid var(--surface-outline-subtle);
-  border-radius: 22px;
+  border-radius: 12px;
   padding: 20px;
   transition: border-color 150ms ease, background-color 150ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .kokiz-card-muted {
   width: 100%;
-  background: var(--bg-secondary);
+  background: color-mix(in srgb, var(--bg-secondary) 90%, transparent);
+  backdrop-filter: blur(10px);
   border: 1px solid var(--surface-outline-subtle);
-  border-radius: 16px;
+  border-radius: 10px;
   padding: 14px;
 }
 
 .kokiz-surface-inner {
   width: 100%;
-  background: var(--bg-secondary);
+  background: color-mix(in srgb, var(--bg-secondary) 86%, transparent);
   border: 1px solid var(--surface-outline-subtle);
-  border-radius: 14px;
+  border-radius: 10px;
   padding: 14px;
+}
+
+/* Hairline-divided aligned row/table layout (skills.sh style) */
+.kokiz-row-table {
+  width: 100%;
+  background: color-mix(in srgb, var(--surface-card) 86%, transparent);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--surface-outline-subtle);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.kokiz-row-header {
+  width: 100%;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--surface-outline-subtle);
+  background: color-mix(in srgb, var(--bg-secondary) 60%, transparent);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-tertiary);
+}
+
+.kokiz-row-item {
+  width: 100%;
+  padding: 15px 20px;
+  border: none;
+  border-bottom: 1px solid var(--surface-outline-subtle);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  transition: background-color 140ms ease;
+}
+
+.kokiz-row-item:last-child {
+  border-bottom: none;
+}
+
+button.kokiz-row-item {
+  cursor: pointer;
+}
+
+button.kokiz-row-item:hover {
+  background: color-mix(in srgb, var(--surface-highlight) 48%, transparent);
+}
+
+.kokiz-studio-row-grid {
+  display: grid;
+  grid-template-columns: 56px minmax(160px, 0.85fr) minmax(0, 1.55fr) auto;
+  gap: 14px;
+  align-items: center;
+}
+
+.kokiz-subject-row-grid {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) minmax(160px, 1.1fr) auto;
+  gap: 14px;
+  align-items: center;
+}
+
+.kokiz-library-row-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.kokiz-filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--surface-outline-subtle);
 }
 
 .kokiz-clickable-card {
@@ -367,22 +560,22 @@ p {
   gap: 10px;
 }
 
-/* AccentTag pill */
+/* AccentTag sharp mono badge */
 .kokiz-tag {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 13px;
-  border-radius: 999px;
-  font-family: 'Nunito', 'Plus Jakarta Sans', sans-serif;
-  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
   line-height: 16px;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.04em;
   max-width: 100%;
 }
 
-/* Buttons matching Material 3 48dp-56dp touch targets */
+/* Sharp M3 48dp+ touch-target buttons */
 .kokiz-btn {
   display: inline-flex;
   align-items: center;
@@ -390,11 +583,12 @@ p {
   gap: 8px;
   min-height: 48px;
   padding: 10px 16px;
-  border-radius: 14px;
-  font-family: 'Nunito', 'Plus Jakarta Sans', sans-serif;
+  border-radius: 8px;
+  font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
   font-size: 14px;
   line-height: 20px;
   font-weight: 600;
+  letter-spacing: -0.01em;
   cursor: pointer;
   border: 1px solid transparent;
   background: transparent;
@@ -412,16 +606,16 @@ p {
 }
 
 .kokiz-btn-lg {
-  min-height: 54px;
-  border-radius: 18px;
+  min-height: 52px;
+  border-radius: 10px;
   font-size: 15px;
 }
 
 .kokiz-btn-sm {
-  min-height: 48px;
+  min-height: 44px;
   padding: 8px 12px;
-  border-radius: 14px;
-  font-size: 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
 }
 
 .kokiz-btn-primary {
@@ -462,8 +656,8 @@ p {
   background: var(--bg-base);
   color: var(--ink-primary);
   border: 1px solid var(--surface-outline);
-  border-radius: 14px;
-  padding: 12px 14px;
+  border-radius: 8px;
+  padding: 11px 14px;
   font-size: 14px;
   line-height: 20px;
   font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
@@ -500,13 +694,13 @@ p {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
-  padding: 6px 13px;
-  border-radius: 999px;
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 8px;
   border: 1px solid var(--surface-outline);
   background: var(--surface-card);
   color: var(--ink-secondary);
-  font-family: 'Nunito', sans-serif;
+  font-family: 'Plus Jakarta Sans', sans-serif;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
@@ -526,39 +720,42 @@ p {
   border-color: var(--cyan);
 }
 
-/* Segmented Bar matching Android Akis & Sinaptik tabs */
+/* Underline-style Segmented Bar inspired by skills.sh leaderboard tabs */
 .kokiz-segmented {
   width: 100%;
-  background: var(--surface-card);
-  border: 1px solid var(--surface-outline);
-  border-radius: 16px;
-  padding: 4px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--surface-outline-subtle);
+  border-radius: 0;
+  padding: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
 }
 
 .kokiz-segmented-btn {
   min-height: 44px;
-  border-radius: 12px;
-  border: 1px solid transparent;
+  border-radius: 0;
+  border: none;
+  border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--ink-tertiary);
-  font-family: 'Nunito', sans-serif;
-  font-size: 13px;
+  font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
+  font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 6px 10px;
+  padding: 8px 10px;
+  transition: color 140ms ease, border-color 140ms ease;
 }
 
 .kokiz-segmented-btn.active {
-  background: var(--violet-container);
+  background: transparent;
   color: var(--ink-primary);
-  border-color: color-mix(in srgb, var(--violet) 55%, transparent);
+  border-bottom-color: var(--violet-bright);
 }
 
 /* Slide-over ModalDrawerSheet */
@@ -566,7 +763,7 @@ p {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(5, 7, 15, 0.56);
+  background: rgba(0, 0, 0, 0.64);
   display: flex;
   justify-content: flex-start;
   animation: kokizFadeIn 160ms ease;
@@ -590,14 +787,14 @@ p {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 48px;
-  padding: 8px 14px;
-  border-radius: 16px;
-  border: none;
+  min-height: 46px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--ink-secondary);
   font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 600;
   cursor: pointer;
   text-align: left;
@@ -610,6 +807,7 @@ p {
 
 .kokiz-drawer-item.active {
   background: var(--violet-container);
+  border-color: color-mix(in srgb, var(--violet) 42%, transparent);
   color: var(--ink-primary);
 }
 
@@ -618,7 +816,7 @@ p {
   position: fixed;
   inset: 0;
   z-index: 70;
-  background: rgba(5, 5, 10, 0.72);
+  background: rgba(0, 0, 0, 0.76);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -635,7 +833,7 @@ p {
   color: var(--ink-primary);
   border: 1px solid var(--surface-outline);
   border-bottom: none;
-  border-radius: 26px 26px 0 0;
+  border-radius: 16px 16px 0 0;
   padding: 16px 24px 26px;
   animation: kokizSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -652,7 +850,7 @@ p {
   position: fixed;
   inset: 0;
   z-index: 80;
-  background: rgba(5, 5, 8, 0.80);
+  background: rgba(0, 0, 0, 0.82);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -668,7 +866,7 @@ p {
   background: var(--bg-secondary);
   color: var(--ink-primary);
   border: 1px solid var(--surface-outline);
-  border-radius: 22px;
+  border-radius: 14px;
   padding: 22px;
 }
 
@@ -770,9 +968,36 @@ p {
   }
 }
 
+@media (max-width: 760px) {
+  .kokiz-hero-split {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .kokiz-header-split {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    align-items: start;
+  }
+  .kokiz-studio-row-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .kokiz-subject-row-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .kokiz-library-row-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
 @media (max-width: 520px) {
   .kokiz-content {
     padding: 16px 16px 38px;
+  }
+  .kokiz-row-item {
+    padding: 14px 16px;
   }
   .kokiz-grid-2-collapse {
     grid-template-columns: 1fr;

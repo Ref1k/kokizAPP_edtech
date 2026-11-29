@@ -137,23 +137,22 @@ export const SinaptikPage: React.FC = () => {
             }}
           />
           <div className="kokiz-art-banner-body">
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-              <div style={{ flex: 1 }}>
-                <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 600, color: '#7DD3FC' }}>
+            <div className="kokiz-hero-split" style={{ gap: 18 }}>
+              <div>
+                <div className="kokiz-eyebrow" style={{ color: '#7DD3FC' }}>
                   Sinaptik Beyin Ağı • Sonsuz Mod
                 </div>
-                <h1
-                  className="font-headline"
-                  style={{ fontSize: 24, fontWeight: 700, color: '#F8FAFC', marginTop: 4 }}
-                >
-                  Sinaptik
-                </h1>
-                <p style={{ fontSize: 13.5, lineHeight: '20px', color: '#D4D6E4', marginTop: 4 }}>
-                  Her doğru cevap beynine yeni bir sinir bağlantısı ekler. 3 canla başla, her 5 soruda +1 can kazan;
-                  yanlışlar Eksiklerim&apos;e kaydedilir.
-                </p>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
+                  <h1 className="font-headline" style={{ fontSize: 26, fontWeight: 700, color: '#F8FAFC' }}>
+                    Sinaptik
+                  </h1>
+                  <Brain size={24} style={{ color: '#C4B5FD', flexShrink: 0 }} />
+                </div>
               </div>
-              <Brain size={28} style={{ color: '#C4B5FD', flexShrink: 0, marginTop: 4 }} />
+              <p style={{ fontSize: 13.5, lineHeight: '20px', color: '#D4D6E4' }}>
+                Her doğru cevap beynine yeni bir sinir bağlantısı ekler. 3 canla başla, her 5 soruda +1 can kazan;
+                yanlışlar Eksiklerim&apos;e kaydedilir.
+              </p>
             </div>
 
           <div className="kokiz-segmented" style={{ marginTop: 14 }}>
@@ -441,7 +440,7 @@ export const SinaptikPage: React.FC = () => {
               </div>
             )}
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <div className="kokiz-row-table">
               {leaderboard.map((entry) => {
                 const medalColor =
                   entry.rank === 1
@@ -454,28 +453,27 @@ export const SinaptikPage: React.FC = () => {
                 return (
                   <div
                     key={`${entry.rank}_${entry.displayName}`}
+                    className="kokiz-row-item"
                     style={{
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      padding: '12px 14px',
-                      borderRadius: 14,
+                      padding: '12px 16px',
                       background: entry.isCurrentUser
-                        ? 'color-mix(in srgb, var(--cyan-container) 55%, transparent)'
-                        : 'var(--bg-base)',
-                      border: `1px solid ${entry.isCurrentUser ? 'var(--cyan-bright)' : 'var(--surface-outline-subtle)'}`
+                        ? 'color-mix(in srgb, var(--cyan-container) 48%, transparent)'
+                        : 'transparent'
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                       <span
-                        className="font-headline"
+                        className="font-mono"
                         style={{
                           width: 32,
                           height: 32,
                           borderRadius: '50%',
                           background: `color-mix(in srgb, ${medalColor} 16%, transparent)`,
                           color: medalColor,
-                          fontSize: 12.5,
+                          fontSize: 12,
                           fontWeight: 700,
                           display: 'inline-flex',
                           alignItems: 'center',
@@ -488,13 +486,13 @@ export const SinaptikPage: React.FC = () => {
                         <div style={{ fontSize: 14, fontWeight: entry.isCurrentUser ? 700 : 600, color: 'var(--ink-primary)' }}>
                           {entry.displayName}
                         </div>
-                        <div style={{ fontSize: 11.5, color: 'var(--ink-tertiary)' }}>
+                        <div className="kokiz-eyebrow" style={{ fontSize: 10, color: 'var(--ink-tertiary)', marginTop: 2 }}>
                           {EDUCATION_LEVEL_LABELS[entry.level]} • {entry.subject}
                         </div>
                       </div>
                     </div>
                     <span
-                      className="font-headline"
+                      className="font-mono"
                       style={{
                         fontSize: 14,
                         fontWeight: 700,
@@ -595,6 +593,7 @@ export const SinaptikPage: React.FC = () => {
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span
+              className="font-mono"
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -612,7 +611,7 @@ export const SinaptikPage: React.FC = () => {
               <Clock size={13} />
               <span>{sinaptikRun.secondsRemaining} sn</span>
             </span>
-            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--success)' }}>
+            <span className="font-mono" style={{ fontSize: 12, fontWeight: 600, color: 'var(--success)' }}>
               +1 Can için {untilBonus} soru
             </span>
           </div>
@@ -843,8 +842,8 @@ const RuleStatPill: React.FC<{ label: string; value: string; accent: string }> =
       textAlign: 'center'
     }}
   >
-    <div style={{ fontSize: 11.5, color: 'var(--ink-tertiary)' }}>{label}</div>
-    <div className="font-headline" style={{ fontSize: 14, fontWeight: 700, color: accent, marginTop: 2 }}>
+    <div className="kokiz-eyebrow" style={{ fontSize: 9.5, color: 'var(--ink-tertiary)' }}>{label}</div>
+    <div className="font-mono" style={{ fontSize: 15, fontWeight: 700, color: accent, marginTop: 3 }}>
       {value}
     </div>
   </div>

@@ -33,41 +33,41 @@ val LinenInkPrimary = Color(0xFF1E1A16)
 val LinenInkSecondary = Color(0xFF4B433B)
 val LinenInkTertiary = Color(0xFF766B5F)
 
-// --- 2. PURE BLACK THEME (DARK): True #000000 / #050505 Canvas & High-Contrast Surfaces ---
+// --- 2. PURE BLACK THEME (DARK): True #000000 / #030305 Canvas & Crisp skills.sh Hairline Surfaces ---
 val ObsidianDeep = Color(0xFF000000)
-val ObsidianBase = Color(0xFF050505)
-val ObsidianIndigo = Color(0xFF0A0A0D)
-val SurfaceElevated = Color(0xFF16161C)
-val SurfaceCard = Color(0xFF101014)
-val SurfaceHighlight = Color(0xFF1F1F28)
-val SurfaceOutline = Color(0xFF343442)
-val SurfaceOutlineSubtle = Color(0xFF22222C)
+val ObsidianBase = Color(0xFF030305)
+val ObsidianIndigo = Color(0xFF08080B)
+val SurfaceElevated = Color(0xFF101016)
+val SurfaceCard = Color(0xFF09090D)
+val SurfaceHighlight = Color(0xFF191922)
+val SurfaceOutline = Color(0xFF2E2E3A)
+val SurfaceOutlineSubtle = Color(0xFF1E1E26)
 
 // Pure Black High-Contrast Brand Accents
 val VioletPrimary = Color(0xFF8B5CF6)
 val VioletBright = Color(0xFFC4B5FD)
 val VioletMuted = Color(0xFF4C1D95)
-val VioletContainer = Color(0xFF1E1638)
+val VioletContainer = Color(0xFF1B1332)
 
 val ElectricCyan = Color(0xFF38BDF8)
 val CyanBright = Color(0xFF7DD3FC)
-val CyanContainer = Color(0xFF0B2233)
+val CyanContainer = Color(0xFF091D2B)
 
 val SubtleAmber = Color(0xFFF59E0B)
 val AmberBright = Color(0xFFFCD34D)
-val AmberContainer = Color(0xFF2B1D08)
+val AmberContainer = Color(0xFF261907)
 
 // Pure Black Semantic Status
 val EmeraldSuccess = Color(0xFF34D399)
-val EmeraldContainer = Color(0xFF09291E)
+val EmeraldContainer = Color(0xFF08241A)
 val RoseError = Color(0xFFFB7185)
-val RoseContainer = Color(0xFF33101B)
+val RoseContainer = Color(0xFF2E0D17)
 
 // Pure Black Ink Hierarchy
 val InkPrimary = Color(0xFFFFFFFF)
-val InkSecondary = Color(0xFFE0E0EA)
-val InkTertiary = Color(0xFFA6A6B8)
-val InkMuted = Color(0xFF737386)
+val InkSecondary = Color(0xFFDCDCE6)
+val InkTertiary = Color(0xFF8E8EA0)
+val InkMuted = Color(0xFF6B6B7E)
 
 // --- 3. LIGHT THEME: Crisp Porcelain-Slate Canvas & Soft Layered Surfaces ---
 val LightCanvasDeep = Color(0xFFF4F6FB)

@@ -9,7 +9,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { useKokiz } from '../context/KokizContext';
-import { AccentTag, AiDisclaimerStrip } from '../components/KokizChrome';
+import { AccentTag, AiDisclaimerStrip, KokizWordmarkImg } from '../components/KokizChrome';
 import { GuestTrialInlineBanner } from '../components/LegalSecurity';
 import { LAB_MODE_META, LabMode, trialFeatureForLabMode } from '../types/kokiz';
 import figureArt from '../assets/kokiz_figure_art.jpg';
@@ -122,17 +122,22 @@ export const LabPage: React.FC = () => {
               'linear-gradient(180deg, rgba(6,6,14,0.42) 0%, rgba(7,7,14,0.78) 56%, rgba(8,8,14,0.94) 100%)'
           }}
         />
-        <div className="kokiz-art-banner-body">
-          <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 600, color: '#7DD3FC' }}>
-            kökiz Lab • Anonim Bilişsel Analiz
+        <div className="kokiz-art-banner-body kokiz-hero-split" style={{ gap: 18 }}>
+          <div>
+            <div className="kokiz-eyebrow" style={{ color: '#7DD3FC', marginBottom: 6 }}>
+              Anonim Bilişsel Analiz
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <KokizWordmarkImg height={34} />
+              <h1
+                className="font-headline"
+                style={{ fontSize: 24, lineHeight: '30px', fontWeight: 700, color: '#F8FAFC' }}
+              >
+                Lab
+              </h1>
+            </div>
           </div>
-          <h1
-            className="font-headline"
-            style={{ fontSize: 24, lineHeight: '32px', fontWeight: 700, marginTop: 4, color: '#F8FAFC' }}
-          >
-            Akıl Yürütme Laboratuvarı
-          </h1>
-          <p style={{ fontSize: 14, lineHeight: '21px', color: '#D6D8E4', marginTop: 4 }}>
+          <p style={{ fontSize: 13.5, lineHeight: '20px', color: '#D6D8E4' }}>
             Üç teşhis aracından birini seç ve çalışmak istediğin konuyu yaz; yapay zekâ senaryoyu tam olarak senin
             seçtiğin konuya göre oluştursun.
           </p>
@@ -499,38 +504,47 @@ export const LabPage: React.FC = () => {
 
       {labSessions.length > 0 && (
         <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div className="font-headline" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink-tertiary)' }}>
-            SON LAB OTURUMLARI
+          <div className="kokiz-eyebrow" style={{ color: 'var(--ink-tertiary)' }}>
+            Son Lab Oturumları
           </div>
-          {labSessions.slice(0, 4).map((session) => (
-            <div
-              key={session.id}
-              className="kokiz-card"
-              style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 4 }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <span
-                  style={{
-                    fontSize: 14,
-                    fontWeight: 700,
-                    color: 'var(--ink-primary)',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    flex: 1
-                  }}
-                >
-                  {session.misconceptionName}
-                </span>
-                <AccentTag
-                  text={LAB_MODE_META[session.mode]?.title ?? session.mode}
-                  accentColor="var(--violet-bright)"
-                  containerColor="var(--violet-container)"
-                />
+          <div className="kokiz-row-table">
+            {labSessions.slice(0, 4).map((session, idx) => (
+              <div
+                key={session.id}
+                className="kokiz-row-item"
+                style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+                    <span className="font-mono" style={{ fontSize: 11, color: 'var(--ink-tertiary)' }}>
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span
+                      className="font-headline"
+                      style={{
+                        fontSize: 14.5,
+                        fontWeight: 700,
+                        color: 'var(--ink-primary)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap'
+                      }}
+                    >
+                      {session.misconceptionName}
+                    </span>
+                  </div>
+                  <AccentTag
+                    text={LAB_MODE_META[session.mode]?.title ?? session.mode}
+                    accentColor="var(--violet-bright)"
+                    containerColor="var(--violet-container)"
+                  />
+                </div>
+                <p style={{ fontSize: 12.5, lineHeight: '18px', color: 'var(--ink-secondary)', paddingLeft: 24 }}>
+                  {session.summary}
+                </p>
               </div>
-              <p style={{ fontSize: 12.5, lineHeight: '18px', color: 'var(--ink-secondary)' }}>{session.summary}</p>
-            </div>
-          ))}
+            ))}
+          </div>
         </section>
       )}
     </div>
