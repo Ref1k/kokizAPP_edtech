@@ -1,6 +1,5 @@
 import {
   Dynamic3DSceneSpec,
-  EducationLevel,
   FaqItem,
   LibraryEntry,
   MisconceptionGapDoc,
