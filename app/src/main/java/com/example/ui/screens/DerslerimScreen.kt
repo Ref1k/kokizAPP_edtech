@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.PieChart
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.TrackChanges
 import androidx.compose.material3.AlertDialog
@@ -95,6 +96,7 @@ fun DerslerimScreen(
         onError: (String) -> Unit
     ) -> Unit,
     onAdjustHours: (subjectId: String, deltaHours: Double) -> Unit,
+    onResetHours: (subjectId: String) -> Unit,
     onDeleteSubject: (UserSubject) -> Unit,
     onOpenInAkis: (String) -> Unit,
     onOpenInEksiklerim: (String) -> Unit
@@ -244,7 +246,7 @@ fun DerslerimScreen(
                         FilterChip(
                             selected = false,
                             onClick = {
-                                onAddSubject(suggested, "1.0", "4.0", {}, {})
+                                onAddSubject(suggested, "0.0", "4.0", {}, {})
                             },
                             leadingIcon = {
                                 Icon(
@@ -471,6 +473,72 @@ fun DerslerimScreen(
                                 }
                             }
 
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { editingSubject = subject },
+                                    border = BorderStroke(1.dp, colors.surfaceOutline),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("subject_manual_edit_${subject.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Edit,
+                                        contentDescription = null,
+                                        tint = colors.cyanBright,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Manuel Düzenle",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = { onResetHours(subject.id) },
+                                    enabled = subject.studyHours > 0.0,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (subject.studyHours > 0.0) {
+                                            colors.danger.copy(alpha = 0.5f)
+                                        } else {
+                                            colors.surfaceOutlineSubtle
+                                        }
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("subject_reset_hours_${subject.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.RestartAlt,
+                                        contentDescription = null,
+                                        tint = if (subject.studyHours > 0.0) colors.danger else colors.inkTertiary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Sıfırla",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (subject.studyHours > 0.0) colors.danger else colors.inkTertiary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
                             Spacer(modifier = Modifier.height(12.dp))
                             HorizontalDivider(color = colors.surfaceOutlineSubtle)
                             Spacer(modifier = Modifier.height(12.dp))
@@ -634,7 +702,7 @@ private fun SubjectEditorDialog(
     val isEditMode = editingSubject != null
     var name by remember(editingSubject) { mutableStateOf(editingSubject?.name ?: "") }
     var studyHours by remember(editingSubject) {
-        mutableStateOf(editingSubject?.studyHours?.toString() ?: "1.0")
+        mutableStateOf(editingSubject?.studyHours?.toString() ?: "0.0")
     }
     var targetHours by remember(editingSubject) {
         mutableStateOf(editingSubject?.targetHours?.toString() ?: "5.0")

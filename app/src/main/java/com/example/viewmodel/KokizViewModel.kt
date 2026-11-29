@@ -374,7 +374,11 @@ class KokizViewModel(
     init {
         viewModelScope.launch {
             studyProgramRepository.ensureInitialProgramSeeded()
-            userSubjectRepository.ensureDefaultSubjectsSeeded()
+            val cleanedFakeSeeds = localPrefs.isSeededFakeHoursCleaned()
+            userSubjectRepository.ensureDefaultSubjectsSeeded(
+                alreadyCleanedFakeSeeds = cleanedFakeSeeds,
+                onCleaned = { localPrefs.markSeededFakeHoursCleaned() }
+            )
         }
         viewModelScope.launch {
             studyProgramRepository.programItemsFlow.collect { items ->
@@ -1209,6 +1213,10 @@ class KokizViewModel(
             }
             return
         }
+        if (state.hasUsedGuestTrial(GuestTrialFeature.AKIS)) {
+            promptGuestLimitFor(GuestTrialFeature.AKIS)
+            return
+        }
         val cleanTopic = SecurityUtils.anonymizeForAi(
             rawText = rawTopicPrompt.ifBlank { state.selectedIntentSubject },
             activeMember = state.localMember
@@ -1313,6 +1321,10 @@ class KokizViewModel(
                 aiRepairSummary = diag?.briefExplanation
             )
         }
+        recordInAppStudyHours(
+            subjectOrTopic = question.subject.ifBlank { session.topicPrompt },
+            deltaHours = 0.1
+        )
         maybePrefetchNextContinuousBatch()
     }
 
@@ -1490,7 +1502,7 @@ class KokizViewModel(
             }
             return
         }
-        if (!consumeGuestTrialOrPrompt(GuestTrialFeature.AKIS)) return
+        if (!consumeGuestTrialOrPrompt(GuestTrialFeature.HIZLI_TARAMA)) return
 
         val cleanScope = SecurityUtils.anonymizeForAi(
             rawText = rawScope,
@@ -1593,6 +1605,13 @@ class KokizViewModel(
                     aiRepairSummary = "Hızlı Tarama Denemesi (${scan.scopePrompt}) sonucunda tespit edildi: ${q.rootHint}"
                 )
             }
+        }
+
+        val hoursBySubject = scan.questions.groupingBy {
+            it.subject.ifBlank { scan.scopePrompt }
+        }.eachCount()
+        hoursBySubject.forEach { (subjectName, qCount) ->
+            recordInAppStudyHours(subjectName, qCount * 0.1)
         }
 
         val total = scan.questions.size
@@ -1775,8 +1794,9 @@ class KokizViewModel(
     // --- kökiz Lab Dynamic Actions ---
 
     fun selectLabMode(mode: LabMode) {
-        val prevScenario = _uiState.value.customLabScenario
-        val currentTopic = _uiState.value.labTopicPrompt.trim()
+        val state = _uiState.value
+        val prevScenario = state.customLabScenario
+        val currentTopic = state.labTopicPrompt.trim()
         _uiState.update {
             it.copy(
                 labMode = mode,
@@ -1784,7 +1804,8 @@ class KokizViewModel(
                 selectedRuptureStepIndex = 0
             )
         }
-        if (prevScenario != null && currentTopic.isNotEmpty()) {
+        val canAutoRegenerate = state.isMemberSignedIn || !state.hasUsedGuestTrial(GuestTrialFeature.LAB_SENARYO)
+        if (prevScenario != null && currentTopic.isNotEmpty() && canAutoRegenerate) {
             generateCustomLabScenario(currentTopic)
         }
     }
@@ -1800,6 +1821,12 @@ class KokizViewModel(
 
     fun generateCustomLabScenario(rawTopic: String) {
         val state = _uiState.value
+        if (!state.kvkkConsent) {
+            _uiState.update {
+                it.copy(labScenarioError = "Senaryoyu yapay zekâ ile hazırlamak için KVKK onayını açmalısın.")
+            }
+            return
+        }
         val cleaned = SecurityUtils.anonymizeForAi(rawTopic, state.localMember)
         if (cleaned.isBlank()) {
             _uiState.update {
@@ -1807,12 +1834,7 @@ class KokizViewModel(
             }
             return
         }
-        if (!state.kvkkConsent) {
-            _uiState.update {
-                it.copy(labScenarioError = "Senaryoyu yapay zekâ ile hazırlamak için KVKK onayını açmalısın.")
-            }
-            return
-        }
+        if (!consumeGuestTrialOrPrompt(GuestTrialFeature.LAB_SENARYO)) return
         val level = state.localMember?.educationLevel ?: EducationLevel.LISE
         val mode = state.labMode
         labScenarioJob?.cancel()
@@ -1955,9 +1977,6 @@ class KokizViewModel(
 
     fun runLabAnalysis() {
         val state = _uiState.value
-        val trialFeature = GuestTrialFeature.forLabMode(state.labMode)
-        if (!consumeGuestTrialOrPrompt(trialFeature)) return
-
         if (!state.kvkkConsent) {
             _uiState.update {
                 it.copy(
@@ -1968,6 +1987,8 @@ class KokizViewModel(
             }
             return
         }
+        val trialFeature = GuestTrialFeature.forLabMode(state.labMode)
+        if (!consumeGuestTrialOrPrompt(trialFeature)) return
         val question = state.activeLabQuestion
         val stepIndex = if (state.labMode == LabMode.KOPMA) state.selectedRuptureStepIndex else null
         val anonymizedInput = SecurityUtils.anonymizeForAi(
@@ -1986,6 +2007,10 @@ class KokizViewModel(
             result.fold(
                 onSuccess = { diagnosis ->
                     _uiState.update { it.copy(labAiState = AiUiState.Success(diagnosis)) }
+                    recordInAppStudyHours(
+                        subjectOrTopic = question.subject.ifBlank { question.topic },
+                        deltaHours = 0.2
+                    )
                     val summaryText = "${diagnosis.cognitiveTrigger} Karşı örnek: ${diagnosis.counterExample}"
                     if (state.isCloudSynced) {
                         firestoreRepository.addLabSession(
@@ -2186,6 +2211,23 @@ class KokizViewModel(
         val updated = (subject.studyHours + deltaHours).coerceIn(0.0, 500.0)
         viewModelScope.launch {
             userSubjectRepository.updateStudyHours(subjectId, updated)
+        }
+    }
+
+    fun resetSubjectHours(subjectId: String) {
+        val subject = _uiState.value.userSubjects.firstOrNull { it.id == subjectId } ?: return
+        viewModelScope.launch {
+            userSubjectRepository.updateStudyHours(subjectId, 0.0)
+            _uiState.update {
+                it.copy(statusBanner = "'${subject.name}' çalışma saati sıfırlandı.")
+            }
+        }
+    }
+
+    private fun recordInAppStudyHours(subjectOrTopic: String, deltaHours: Double) {
+        if (deltaHours <= 0.0) return
+        viewModelScope.launch {
+            userSubjectRepository.adjustHoursByName(subjectOrTopic, deltaHours)
         }
     }
 
@@ -2590,6 +2632,8 @@ class KokizViewModel(
                 )
             )
         }
+
+        recordInAppStudyHours(subjectOrTopic = q.area, deltaHours = 0.1)
 
         if (!isCorrect) {
             recordArenaMisconception(

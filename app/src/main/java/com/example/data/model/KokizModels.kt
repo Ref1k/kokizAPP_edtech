@@ -162,6 +162,8 @@ enum class LegalDocumentType(val title: String, val subtitle: String) {
 
 enum class GuestTrialFeature(val key: String, val displayName: String) {
     AKIS("akis", "Akış Teşhis Turu"),
+    HIZLI_TARAMA("hizli_tarama", "Hızlı Tarama Denemesi"),
+    LAB_SENARYO("lab_senaryo", "kökiz Lab • Özel Senaryo"),
     LAB_IKNA("lab_ikna", "kökiz Lab • Beni İkna Et"),
     LAB_KOPMA("lab_kopma", "kökiz Lab • Nerede Koptun"),
     LAB_OTOPSI("lab_otopsi", "kökiz Lab • Düşünce Otopsisi"),

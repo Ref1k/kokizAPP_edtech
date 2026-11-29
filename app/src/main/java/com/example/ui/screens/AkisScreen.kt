@@ -349,6 +349,14 @@ private fun ContinuousAkisView(
                             fontWeight = FontWeight.SemiBold
                         )
                     }
+
+                    if (state.hasUsedGuestTrial(GuestTrialFeature.AKIS)) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        GuestTrialInlineBanner(
+                            featureName = "Sürekli Akış",
+                            onSignUpClick = onOpenSignUp
+                        )
+                    }
                 }
             }
 
@@ -1378,10 +1386,10 @@ private fun QuickScanView(
                         )
                     }
 
-                    if (state.hasUsedGuestTrial(GuestTrialFeature.AKIS)) {
+                    if (state.hasUsedGuestTrial(GuestTrialFeature.HIZLI_TARAMA)) {
                         Spacer(modifier = Modifier.height(14.dp))
                         GuestTrialInlineBanner(
-                            featureName = "Akış Tarama",
+                            featureName = "Hızlı Tarama Denemesi",
                             onSignUpClick = onOpenSignUp
                         )
                     }

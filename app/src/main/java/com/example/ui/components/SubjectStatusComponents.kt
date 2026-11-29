@@ -54,6 +54,7 @@ import com.example.ui.theme.KokizExtendedColors
 import com.example.ui.theme.KokizThemeTokens
 import java.io.File
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun ProfileAvatarCircle(
@@ -387,7 +388,11 @@ fun SubjectPieStatusCard(
                         color = colors.inkPrimary
                     )
                     Text(
-                        text = "${subjects.size} aktif ders • Toplam ${String.format(trLocale, "%.1f", totalHours)} saat",
+                        text = if (subjects.isEmpty()) {
+                            "Henüz aktif ders yok • Toplam 0,0 saat"
+                        } else {
+                            "${subjects.size} aktif ders • Toplam ${String.format(trLocale, "%.1f", totalHours)} saat"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.inkTertiary
                     )
@@ -422,44 +427,39 @@ fun SubjectPieStatusCard(
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        if (subjects.isEmpty()) {
-            Text(
-                text = "Henüz aktif ders eklenmedi. Yeni ders ekleyerek çalışma saatlerini grafikte takip edebilirsin.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.inkSecondary
-            )
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+        val hasRecordedHours = totalHours > 0.0001
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Donut Pie Chart Canvas (neutral ring when 0,0 sa; proportional slices when real hours exist)
+            Box(
+                modifier = Modifier.size(132.dp),
+                contentAlignment = Alignment.Center
             ) {
-                // Donut Pie Chart Canvas
-                Box(
-                    modifier = Modifier.size(132.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val strokeWidth = 22.dp.toPx()
-                        val inset = strokeWidth / 2f
-                        val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
-                        drawArc(
-                            color = colors.surfaceHighlight,
-                            startAngle = -90f,
-                            sweepAngle = 360f,
-                            useCenter = false,
-                            topLeft = Offset(inset, inset),
-                            size = arcSize,
-                            style = Stroke(width = strokeWidth)
-                        )
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val strokeWidth = 22.dp.toPx()
+                    val inset = strokeWidth / 2f
+                    val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+                    drawArc(
+                        color = colors.surfaceHighlight,
+                        startAngle = -90f,
+                        sweepAngle = 360f,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
+                        style = Stroke(width = strokeWidth)
+                    )
 
-                        val denominator = if (totalHours > 0.0) totalHours else subjects.size.toDouble()
-                        val gapAngle = if (subjects.size > 1) 3f else 0f
+                    if (hasRecordedHours && subjects.isNotEmpty()) {
+                        val activeSliceCount = subjects.count { it.studyHours > 0.0 }
+                        val gapAngle = if (activeSliceCount > 1) 3f else 0f
                         var currentAngle = -90f
                         subjects.forEach { subj ->
-                            val value = if (totalHours > 0.0) subj.studyHours.coerceAtLeast(0.0) else 1.0
-                            val rawSweep = ((value / denominator) * 360.0).toFloat()
-                            val sweep = (rawSweep - gapAngle).coerceAtLeast(if (value > 0.0) 4f else 0f)
-                            if (sweep > 0f) {
+                            val value = subj.studyHours.coerceAtLeast(0.0)
+                            if (value > 0.0) {
+                                val rawSweep = ((value / totalHours) * 360.0).toFloat()
+                                val sweep = (rawSweep - gapAngle).coerceAtLeast(4f)
                                 drawArc(
                                     color = subjectPieColor(subj.colorIndex, colors),
                                     startAngle = currentAngle,
@@ -469,72 +469,95 @@ fun SubjectPieStatusCard(
                                     size = arcSize,
                                     style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
                                 )
+                                currentAngle += rawSweep
                             }
-                            currentAngle += rawSweep
                         }
-                    }
-
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = String.format(trLocale, "%.1f sa", totalHours),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = colors.inkPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Toplam",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.inkTertiary
-                        )
                     }
                 }
 
-                Spacer(modifier = Modifier.width(18.dp))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = String.format(trLocale, "%.1f sa", totalHours),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.inkPrimary,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.testTag("pie_chart_total_hours")
+                    )
+                    Text(
+                        text = "Toplam",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.inkTertiary
+                    )
+                }
+            }
 
-                // Legend Column
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    subjects.forEach { subj ->
-                        val sliceColor = subjectPieColor(subj.colorIndex, colors)
-                        val percent = if (totalHours > 0.0) {
-                            ((subj.studyHours / totalHours) * 100).toInt()
+            Spacer(modifier = Modifier.width(18.dp))
+
+            // Legend / Empty State Column
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (!hasRecordedHours) {
+                    Text(
+                        text = "Henüz çalışma süresi kaydedilmedi",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.inkPrimary,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.testTag("pie_chart_empty_message")
+                    )
+                    Text(
+                        text = if (subjects.isEmpty()) {
+                            "Derslerim sekmesinden ders ekleyip süreni kaydedebilirsin."
                         } else {
-                            0
-                        }
+                            "Derslerim'den süre ekleyerek veya modüllerde çalışarak grafiği canlandır."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.inkTertiary
+                    )
+                }
+                subjects.forEach { subj ->
+                    val sliceColor = if (hasRecordedHours && subj.studyHours > 0.0) {
+                        subjectPieColor(subj.colorIndex, colors)
+                    } else {
+                        colors.surfaceOutline
+                    }
+                    val percent = if (hasRecordedHours) {
+                        ((subj.studyHours / totalHours) * 100.0).roundToInt()
+                    } else {
+                        0
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(sliceColor)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = subj.name,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.inkPrimary,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(sliceColor)
+                            )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "${String.format(trLocale, "%.1f", subj.studyHours)} sa (%$percent)",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.inkSecondary
+                                text = subj.name,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.inkPrimary,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "${String.format(trLocale, "%.1f", subj.studyHours)} sa (%$percent)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.inkSecondary
+                        )
                     }
                 }
             }

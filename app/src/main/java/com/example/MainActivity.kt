@@ -351,6 +351,9 @@ private fun KokizAppRoot(
                                     onAdjustHours = { id, delta ->
                                         viewModel.adjustSubjectHours(id, delta)
                                     },
+                                    onResetHours = { id ->
+                                        viewModel.resetSubjectHours(id)
+                                    },
                                     onDeleteSubject = { subject ->
                                         viewModel.deleteUserSubject(subject)
                                     },

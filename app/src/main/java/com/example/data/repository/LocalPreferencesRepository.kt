@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.KokizThemeMode
 import com.example.data.model.LearningPaceMode
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.kokizDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -30,6 +31,7 @@ class LocalPreferencesRepository(private val context: Context) {
     private val learningPaceKey = stringPreferencesKey("eksiklerim_learning_pace")
     private val universityDepartmentKey = stringPreferencesKey("user_university_department")
     private val sinaptikBestScoresKey = stringPreferencesKey("sinaptik_best_scores_v1")
+    private val seededFakeHoursCleanedKey = booleanPreferencesKey("seeded_fake_hours_cleaned_v1")
 
     val kvkkConsentFlow: Flow<Boolean> = context.kokizDataStore.data.map { prefs ->
         prefs[kvkkConsentKey] ?: true
@@ -171,6 +173,17 @@ class LocalPreferencesRepository(private val context: Context) {
     suspend fun resetGuestTrials() {
         context.kokizDataStore.edit { prefs ->
             prefs.remove(guestUsedFeaturesKey)
+        }
+    }
+
+    suspend fun isSeededFakeHoursCleaned(): Boolean =
+        context.kokizDataStore.data.map { prefs ->
+            prefs[seededFakeHoursCleanedKey] ?: false
+        }.first()
+
+    suspend fun markSeededFakeHoursCleaned() {
+        context.kokizDataStore.edit { prefs ->
+            prefs[seededFakeHoursCleanedKey] = true
         }
     }
 

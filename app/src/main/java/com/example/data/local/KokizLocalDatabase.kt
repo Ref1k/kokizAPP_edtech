@@ -212,6 +212,9 @@ interface UserSubjectDao {
     @Query("SELECT * FROM user_subjects ORDER BY createdAt ASC")
     fun observeAll(): Flow<List<UserSubjectEntity>>
 
+    @Query("SELECT * FROM user_subjects ORDER BY createdAt ASC")
+    suspend fun getAllOnce(): List<UserSubjectEntity>
+
     @Query("SELECT COUNT(*) FROM user_subjects")
     suspend fun count(): Int
 
